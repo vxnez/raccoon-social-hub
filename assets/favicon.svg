@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="vaan.afk">
+  <rect width="64" height="64" rx="14" fill="#141518"/>
+  <!-- cabeza -->
+  <circle cx="32" cy="34" r="20" fill="#D9D5CE"/>
+  <!-- orejas -->
+  <circle cx="18" cy="20" r="6" fill="#D9D5CE"/>
+  <circle cx="46" cy="20" r="6" fill="#D9D5CE"/>
+  <circle cx="18" cy="21" r="3" fill="#F4A8B8"/>
+  <circle cx="46" cy="21" r="3" fill="#F4A8B8"/>
+  <!-- antifaz -->
+  <path d="M15 30 Q32 26 49 30 L47 36 Q32 32 17 36 Z" fill="#2A2D33"/>
+  <!-- ojos -->
+  <circle cx="25" cy="31" r="4" fill="#FFFFFF"/>
+  <circle cx="39" cy="31" r="4" fill="#FFFFFF"/>
+  <circle cx="26" cy="32" r="2" fill="#1A1B1E"/>
+  <circle cx="40" cy="32" r="2" fill="#1A1B1E"/>
+  <!-- nariz -->
+  <path d="M30 40 L32 43 L34 40 Z" fill="#2A2D33"/>
+  <!-- boca -->
+  <path d="M28 46 Q32 50 36 46" fill="none" stroke="#2A2D33" stroke-width="1.6" stroke-linecap="round"/>
+  <!-- mejillas -->
+  <circle cx="20" cy="40" r="3" fill="#F4A8B8" opacity="0.45"/>
+  <circle cx="44" cy="40" r="3" fill="#F4A8B8" opacity="0.45"/>
+</svg>

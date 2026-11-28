@@ -1,0 +1,11 @@
+# Backups locales
+backup/
+backup-v2/
+backup-v3/
+backup-v4/
+backup-v5/
+backup-v6/
+
+# Sistema
+.DS_Store
+Thumbs.db
