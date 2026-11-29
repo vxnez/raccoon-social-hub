@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "vaan.afk — Comunidad y directos",
+  "short_name": "vaan.afk",
+  "description": "Directos, redes y comunidad Vanchos.",
+  "lang": "es-MX",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#141518",
+  "theme_color": "#141518",
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,345 +1,515 @@
-/* ============================================================
-   raccoon-social-hub — v6: card stack drag, blue accent, theme only
-   ============================================================ */
-
-const LINKS = {
+const LINKS = Object.freeze({
   tiktok: "https://www.tiktok.com/@vaan.afk",
+  twitch: "https://www.twitch.tv/vaanafk",
   instagram: "https://www.instagram.com/vaan.afk/",
-  kick: "https://kick.com/vaanafk",
   discord: "https://discord.gg/sa5GYwuwv6",
-};
+});
 
+const TIME_ZONE = "America/Mexico_City";
 const STORAGE_THEME = "vaan.theme";
-
-// ---------- Validación ----------
-(function validateLinks() {
-  Object.entries(LINKS).forEach(([key, url]) => {
-    if (typeof url !== "string" || !/^https?:\/\/.+/.test(url)) {
-      console.warn(`[links] URL inválida para "${key}":`, url);
-    }
-  });
-})();
-
-// ---------- Tema ----------
-function applyTheme(theme) {
-  const t = theme === "light" ? "light" : "dark";
-  document.documentElement.setAttribute("data-theme", t);
-  const toggle = document.getElementById("themeToggle");
-  if (toggle) toggle.setAttribute("aria-pressed", t === "dark" ? "true" : "false");
-  try { localStorage.setItem(STORAGE_THEME, t); } catch (e) {}
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", t === "dark" ? "#141518" : "#F5F4F0");
-}
-function initTheme() {
-  let theme = null;
-  try { theme = localStorage.getItem(STORAGE_THEME); } catch (e) {}
-  if (!theme) {
-    theme = (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) ? "light" : "dark";
-  }
-  applyTheme(theme);
-}
-
-// ---------- Copiado ----------
+const STORAGE_REMINDER = "vaan.streamReminder";
+const RING_CIRCUMFERENCE = 2 * Math.PI * 74;
 const toast = document.getElementById("toast");
-let toastTimer = null;
+let toastTimer;
+let reminderTimer;
+
 function showToast(message) {
   if (!toast) return;
   toast.textContent = message;
   toast.hidden = false;
-  void toast.offsetWidth;
-  toast.classList.add("is-visible");
   if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    toast.classList.remove("is-visible");
-    setTimeout(() => { toast.hidden = true; }, 180);
-  }, 2000);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, 2600);
 }
-async function copyToClipboard(text) {
+
+function readPreference(key) {
   try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch (e) {}
+    return localStorage.getItem(key);
+  } catch (error) {
+    console.error(`No se pudo leer la preferencia "${key}".`, error);
+    return null;
+  }
+}
+
+function writePreference(key, value) {
   try {
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    ta.setAttribute("readonly", "");
-    ta.style.position = "fixed";
-    ta.style.top = "-9999px";
-    document.body.appendChild(ta);
-    ta.select();
-    const ok = document.execCommand("copy");
-    document.body.removeChild(ta);
-    return ok;
-  } catch (e) {
+    localStorage.setItem(key, value);
+    return true;
+  } catch (error) {
+    console.error(`No se pudo guardar la preferencia "${key}".`, error);
+    showToast("No se pudo guardar esta preferencia en el dispositivo.");
     return false;
   }
 }
 
-// ---------- Countdown México ----------
-function mxNow() {
-  return new Date(new Date().toLocaleString("en-US", { timeZone: "America/Mexico_City" }));
-}
-function isLiveWindow() {
-  const n = mxNow();
-  const start = new Date(n); start.setHours(21, 0, 0, 0);
-  const end = new Date(n); end.setHours(23, 59, 59, 999);
-  return n >= start && n <= end;
-}
-function nextStreamTarget() {
-  const n = mxNow();
-  const t = new Date(n);
-  t.setHours(21, 0, 0, 0);
-  if (n >= t) t.setDate(t.getDate() + 1);
-  return t;
+function applyTheme(theme, persist) {
+  const selected = theme === "light" ? "light" : "dark";
+  document.documentElement.dataset.theme = selected;
+  const toggle = document.getElementById("themeToggle");
+  if (toggle) {
+    const lightMode = selected === "light";
+    toggle.setAttribute("aria-pressed", String(lightMode));
+    toggle.setAttribute("aria-label", lightMode ? "Cambiar a modo oscuro" : "Cambiar a modo claro");
+  }
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  if (themeColor) themeColor.content = selected === "dark" ? "#141518" : "#f3f4f6";
+  if (persist) writePreference(STORAGE_THEME, selected);
 }
 
-const RING_CIRC = 2 * Math.PI * 70;
-function tickCountdown() {
-  const card = document.querySelector(".card-countdown");
+function initializeTheme() {
+  const preference = readPreference(STORAGE_THEME);
+  const systemPrefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+  applyTheme(preference || (systemPrefersLight ? "light" : "dark"), false);
+}
+
+async function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (error) {
+      console.warn("El portapapeles del navegador rechazó la copia; se intentará el método alternativo.", error);
+    }
+  }
+
+  const field = document.createElement("textarea");
+  field.value = text;
+  field.setAttribute("readonly", "");
+  field.style.position = "fixed";
+  field.style.opacity = "0";
+  document.body.appendChild(field);
+  field.select();
+  let copied = false;
+  try {
+    copied = document.execCommand("copy");
+  } catch (error) {
+    console.error("No se pudo copiar el texto al portapapeles.", error);
+  } finally {
+    field.remove();
+  }
+  return copied;
+}
+
+function getZonedParts(date, timeZone) {
+  const values = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  return Object.fromEntries(values.filter((part) => part.type !== "literal").map((part) => [part.type, Number(part.value)]));
+}
+
+function zonedDateTimeToUtc(year, month, day, hour, minute, second, timeZone) {
+  const desiredUtc = Date.UTC(year, month - 1, day, hour, minute, second);
+  let timestamp = desiredUtc;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const zoned = getZonedParts(new Date(timestamp), timeZone);
+    const representedUtc = Date.UTC(zoned.year, zoned.month - 1, zoned.day, zoned.hour, zoned.minute, zoned.second);
+    const correction = desiredUtc - representedUtc;
+    timestamp += correction;
+    if (correction === 0) break;
+  }
+  return new Date(timestamp);
+}
+
+function nextStreamAt(now) {
+  const current = getZonedParts(now || new Date(), TIME_ZONE);
+  const dayOffset = current.hour >= 21 ? 1 : 0;
+  const nextDay = new Date(Date.UTC(current.year, current.month - 1, current.day + dayOffset));
+  return zonedDateTimeToUtc(nextDay.getUTCFullYear(), nextDay.getUTCMonth() + 1, nextDay.getUTCDate(), 21, 0, 0, TIME_ZONE);
+}
+
+function updateCountdown() {
+  const panel = document.querySelector(".countdown-panel");
+  if (!panel) return;
+  const now = new Date();
+  const current = getZonedParts(now, TIME_ZONE);
+  const isLive = current.hour >= 21;
+  panel.classList.toggle("is-live", isLive);
+
+  const badge = document.getElementById("liveBadge");
+  const badgeText = document.getElementById("liveBadgeText");
+  const liveMessage = document.getElementById("countdownLive");
+  const time = document.getElementById("countdownTime");
+  if (badge) badge.classList.toggle("is-live", isLive);
+  if (badgeText) badgeText.textContent = isLive ? "En directo" : "Fuera de directo";
+  if (liveMessage) liveMessage.hidden = !isLive;
+  if (time) time.hidden = isLive;
+
+  const target = nextStreamAt(now);
+  const remaining = Math.max(0, Math.floor((target.getTime() - now.getTime()) / 1000));
+  const hours = Math.floor(remaining / 3600);
+  const minutes = Math.floor((remaining % 3600) / 60);
+  const seconds = remaining % 60;
+  const hoursNode = document.getElementById("cdHours");
+  const minutesNode = document.getElementById("cdMinutes");
+  const secondsNode = document.getElementById("cdSeconds");
+  if (hoursNode) hoursNode.textContent = String(hours).padStart(2, "0");
+  if (minutesNode) minutesNode.textContent = String(minutes).padStart(2, "0");
+  if (secondsNode) secondsNode.textContent = String(seconds).padStart(2, "0");
+
+  const elapsed = Math.max(0, 86400 - remaining);
+  const progress = Math.min(1, elapsed / 86400);
   const ring = document.getElementById("ringProgress");
-  const liveBadge = document.getElementById("liveBadge");
-  if (!card) return;
+  if (ring) ring.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - progress));
+}
 
-  if (isLiveWindow()) {
-    card.classList.add("is-live");
-    if (liveBadge) { liveBadge.classList.add("is-live"); liveBadge.textContent = "EN VIVO"; }
-    if (ring) ring.style.strokeDashoffset = "0";
+function icsLocalDate(date) {
+  const parts = getZonedParts(date, TIME_ZONE);
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${parts.year}${pad(parts.month)}${pad(parts.day)}T${pad(parts.hour)}${pad(parts.minute)}${pad(parts.second)}`;
+}
+
+function icsUtcDate(date) {
+  return date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+}
+
+function downloadCalendarEvent() {
+  const start = nextStreamAt();
+  const contents = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//vaan.afk//Recordatorio de directo//ES",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "BEGIN:VTIMEZONE",
+    "TZID:America/Mexico_City",
+    "X-LIC-LOCATION:America/Mexico_City",
+    "BEGIN:STANDARD",
+    "TZOFFSETFROM:-0600",
+    "TZOFFSETTO:-0600",
+    "TZNAME:CST",
+    "DTSTART:19700101T000000",
+    "END:STANDARD",
+    "END:VTIMEZONE",
+    "BEGIN:VEVENT",
+    "UID:vaan-afk-daily-stream@vaan.afk",
+    `DTSTAMP:${icsUtcDate(new Date())}`,
+    `DTSTART;TZID=America/Mexico_City:${icsLocalDate(start)}`,
+    "DURATION:PT2H",
+    "RRULE:FREQ=DAILY",
+    "SUMMARY:Directo diario de vaan.afk",
+    "DESCRIPTION:Comienza en TikTok y Twitch a las 21:00, hora de México.",
+    `URL:${LINKS.twitch}`,
+    "BEGIN:VALARM",
+    "TRIGGER:-PT10M",
+    "ACTION:DISPLAY",
+    "DESCRIPTION:El directo de vaan.afk comienza en 10 minutos.",
+    "END:VALARM",
+    "END:VEVENT",
+    "END:VCALENDAR",
+    "",
+  ].join("\r\n");
+  const file = new Blob([contents], { type: "text/calendar;charset=utf-8" });
+  const url = URL.createObjectURL(file);
+  const download = document.createElement("a");
+  download.href = url;
+  download.download = "vaan-afk-directo-diario.ics";
+  document.body.appendChild(download);
+  download.click();
+  download.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast("Recordatorio diario descargado.");
+}
+
+async function shareProfile() {
+  const shareData = { title: "vaan.afk", text: "Directos, redes y comunidad Vanchos", url: window.location.href };
+  if (navigator.share && (!navigator.canShare || navigator.canShare(shareData))) {
+    try {
+      await navigator.share(shareData);
+      return;
+    } catch (error) {
+      if (error.name === "AbortError") return;
+      console.warn("No se pudo abrir el menú para compartir.", error);
+    }
+  }
+  const copied = await copyText(window.location.href);
+  showToast(copied ? "Enlace del perfil copiado." : "No se pudo compartir ni copiar el enlace.");
+}
+
+function setReminderButton(enabled) {
+  const button = document.getElementById("reminderButton");
+  const label = document.getElementById("reminderButtonText");
+  if (button) button.setAttribute("aria-pressed", String(enabled));
+  if (label) label.textContent = enabled ? "Desactivar aviso" : "Avisarme aquí";
+}
+
+async function showStreamNotification() {
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    await registration.showNotification("El directo de vaan.afk empieza ahora", {
+      body: "Ya estamos en TikTok y Twitch. ¡Te esperamos!",
+      icon: new URL("assets/icon.svg", document.baseURI).href,
+      badge: new URL("assets/icon.svg", document.baseURI).href,
+      tag: "vaan-afk-daily-stream",
+      data: { url: LINKS.twitch },
+    });
+  } catch (error) {
+    console.error("No se pudo mostrar el recordatorio del directo.", error);
+    showToast("No se pudo mostrar la notificación. Revisa los permisos del navegador.");
+  }
+}
+
+function scheduleReminder() {
+  if (reminderTimer) clearTimeout(reminderTimer);
+  if (readPreference(STORAGE_REMINDER) !== "on" || !("Notification" in window) || Notification.permission !== "granted") return;
+  const wait = Math.max(0, nextStreamAt().getTime() - Date.now());
+  reminderTimer = setTimeout(async () => {
+    await showStreamNotification();
+    scheduleReminder();
+  }, Math.min(wait, 2147480000));
+}
+
+async function toggleReminder() {
+  if (!("Notification" in window)) {
+    showToast("Este navegador no admite notificaciones web.");
     return;
   }
-  card.classList.remove("is-live");
-  if (liveBadge) { liveBadge.classList.remove("is-live"); liveBadge.textContent = "OFFLINE"; }
 
-  const target = nextStreamTarget();
-  const diff = target - mxNow();
-  const totalSec = Math.max(0, Math.floor(diff / 1000));
-  const h = Math.floor(totalSec / 3600);
-  const m = Math.floor((totalSec % 3600) / 60);
-  const s = totalSec % 60;
-  const str = [h, m, s].map((x) => String(x).padStart(2, "0")).join("");
-  const ids = ["cdH1", "cdH2", "cdM1", "cdM2", "cdS1", "cdS2"];
-  str.split("").forEach((ch, i) => {
-    const el = document.getElementById(ids[i]);
-    if (el && el.textContent !== ch) {
-      el.textContent = ch;
-      if (typeof anime !== "undefined" && !prefersReducedMotion()) {
-        anime({ targets: el, scale: [1, 1.3, 1], duration: 280, easing: "easeOutElastic(1, .6)" });
-      }
-    }
-  });
-
-  if (ring) {
-    const elapsed = 86400 - totalSec;
-    const frac = Math.min(1, Math.max(0, elapsed / 86400));
-    const offset = RING_CIRC * (1 - frac);
-    ring.style.strokeDashoffset = String(offset);
+  if (readPreference(STORAGE_REMINDER) === "on") {
+    if (!writePreference(STORAGE_REMINDER, "off")) return;
+    if (reminderTimer) clearTimeout(reminderTimer);
+    setReminderButton(false);
+    showToast("Recordatorio desactivado.");
+    return;
   }
+
+  if (!("serviceWorker" in navigator) || !window.isSecureContext) {
+    showToast("Las notificaciones requieren HTTPS o una dirección local segura.");
+    return;
+  }
+
+  let permission = Notification.permission;
+  if (permission === "default") {
+    try {
+      permission = await Notification.requestPermission();
+    } catch (error) {
+      console.error("No se pudo solicitar permiso para las notificaciones.", error);
+      showToast("No se pudo solicitar permiso para las notificaciones.");
+      return;
+    }
+  }
+  if (permission !== "granted") {
+    showToast(permission === "denied" ? "Permite las notificaciones en la configuración del navegador." : "No se activó el recordatorio.");
+    return;
+  }
+  if (!writePreference(STORAGE_REMINDER, "on")) return;
+  setReminderButton(true);
+  scheduleReminder();
+  showToast("Aviso diario activado para las 21:00 MX.");
 }
 
-function prefersReducedMotion() {
-  return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-// ---------- Card stack (baraja) ----------
 const STACK_TRANSFORMS = [
-  { x: 0, y: 0, rot: 0, scale: 1, z: 5, opacity: 1 },
-  { x: 6, y: 6, rot: 2, scale: 0.97, z: 4, opacity: 0.85 },
-  { x: 12, y: 12, rot: 4, scale: 0.94, z: 3, opacity: 0.7 },
-  { x: 18, y: 18, rot: 6, scale: 0.91, z: 2, opacity: 0.55 },
-  { x: 24, y: 24, rot: 8, scale: 0.88, z: 1, opacity: 0.4 },
+  { x: 0, y: 0, rotate: 0, scale: 1, opacity: 1 },
+  { x: 5, y: 5, rotate: 2, scale: .975, opacity: .86 },
+  { x: 10, y: 10, rotate: 4, scale: .95, opacity: .7 },
+  { x: 15, y: 15, rotate: 6, scale: .925, opacity: .55 },
+  { x: 20, y: 20, rotate: 8, scale: .9, opacity: .4 },
 ];
 
-function initCardStack() {
+function initializeCardStack() {
   const stack = document.getElementById("vaanCarousel");
-  if (!stack) return;
-  const cards = Array.from(stack.querySelectorAll(".card-stack-card"));
-  if (!cards.length) return;
-  let order = cards.slice();
-  let isDragging = false;
+  const lightbox = document.getElementById("photoLightbox");
+  const lightboxImage = document.getElementById("lightboxImage");
+  const lightboxCaption = document.getElementById("lightboxCaption");
+  if (!stack || !lightbox || !lightboxImage || !lightboxCaption) return;
+
+  let order = Array.from(stack.querySelectorAll(".card-stack-card"));
+  let dragging = false;
   let startX = 0;
   let currentX = 0;
-  let dragCard = null;
+  let draggedCard = null;
+  let lastTapAt = 0;
+  let lastTapCard = null;
 
-  function renderStack() {
-    order.forEach((card, i) => {
-      const t = STACK_TRANSFORMS[i] || STACK_TRANSFORMS[STACK_TRANSFORMS.length - 1];
-      card.style.zIndex = t.z;
-      card.style.opacity = t.opacity;
-      card.style.transform = `translate(${t.x}px, ${t.y}px) rotate(${t.rot}deg) scale(${t.scale})`;
-      card.classList.toggle("is-front", i === 0);
+  function render() {
+    order.forEach((card, index) => {
+      const transform = STACK_TRANSFORMS[index];
+      card.style.zIndex = String(order.length - index);
+      card.style.opacity = String(transform.opacity);
+      card.style.transform = `translate(${transform.x}px, ${transform.y}px) rotate(${transform.rotate}deg) scale(${transform.scale})`;
+      card.classList.toggle("is-front", index === 0);
+      card.tabIndex = index === 0 ? 0 : -1;
     });
   }
-  renderStack();
 
-  function onPointerDown(e) {
-    if (e.button !== 0 && e.pointerType === "mouse") return;
-    if (!order[0].contains(e.target)) return;
-    isDragging = true;
-    dragCard = order[0];
-    startX = e.clientX;
+  function openPhoto(card) {
+    if (!card || !card.classList.contains("is-front")) return;
+    const image = card.querySelector("img");
+    if (!image) return;
+    lightboxImage.src = image.currentSrc || image.src;
+    lightboxImage.alt = image.alt;
+    lightboxCaption.textContent = `${image.alt} · doble clic o Escape para cerrar`;
+    lightbox.showModal();
+  }
+
+  function onPointerDown(event) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const card = event.target.closest(".card-stack-card");
+    if (!card || card !== order[0]) return;
+    dragging = true;
+    draggedCard = card;
+    startX = event.clientX;
     currentX = 0;
-    try { dragCard.setPointerCapture(e.pointerId); } catch (err) {}
+    card.setPointerCapture(event.pointerId);
     stack.classList.add("is-dragging");
-    dragCard.style.transition = "none";
   }
-  function onPointerMove(e) {
-    if (!isDragging || !dragCard) return;
-    currentX = e.clientX - startX;
-    const rot = currentX / 18;
-    dragCard.style.transform = `translate(${currentX}px, ${Math.abs(currentX) * 0.05}px) rotate(${rot}deg) scale(1)`;
+
+  function onPointerMove(event) {
+    if (!dragging || !draggedCard) return;
+    currentX = event.clientX - startX;
+    if (Math.abs(currentX) < 3) return;
+    draggedCard.style.transform = `translate(${currentX}px, ${Math.abs(currentX) * .035}px) rotate(${currentX / 22}deg) scale(1)`;
   }
-  function onPointerUp(e) {
-    if (!isDragging || !dragCard) return;
-    isDragging = false;
+
+  function onPointerUp(event) {
+    if (!dragging || !draggedCard) return;
+    const card = draggedCard;
+    const distance = currentX;
+    const wasTap = Math.abs(distance) < 12;
+    dragging = false;
+    draggedCard = null;
+    currentX = 0;
     stack.classList.remove("is-dragging");
-    dragCard.style.transition = "";
-    const threshold = 60;
-    if (Math.abs(currentX) > threshold) {
-      const dir = currentX > 0 ? 1 : -1;
-      if (typeof anime !== "undefined" && !prefersReducedMotion()) {
-        anime({
-          targets: dragCard,
-          translateX: dir * 420,
-          opacity: 0,
-          rotate: dir * 18,
-          duration: 260,
-          easing: "easeInQuad",
-          complete: () => {
-            order.push(order.shift());
-            renderStack();
-          }
-        });
+
+    if (Math.abs(distance) >= 55) {
+      order.push(order.shift());
+      render();
+      return;
+    }
+    render();
+
+    if (wasTap && event.pointerType === "touch") {
+      const now = Date.now();
+      if (lastTapCard === card && now - lastTapAt < 360) {
+        openPhoto(card);
+        lastTapAt = 0;
+        lastTapCard = null;
       } else {
-        order.push(order.shift());
-        renderStack();
-      }
-    } else {
-      if (typeof anime !== "undefined" && !prefersReducedMotion()) {
-        anime({
-          targets: dragCard,
-          translateX: 0,
-          translateY: 0,
-          rotate: 0,
-          scale: 1,
-          duration: 320,
-          easing: "easeOutElastic(1, .6)"
-        });
-      } else {
-        renderStack();
+        lastTapAt = now;
+        lastTapCard = card;
       }
     }
-    currentX = 0;
-    dragCard = null;
-  }
-  function onPointerCancel() {
-    if (!isDragging) return;
-    isDragging = false;
-    stack.classList.remove("is-dragging");
-    if (dragCard) dragCard.style.transition = "";
-    renderStack();
-    currentX = 0;
-    dragCard = null;
   }
 
   stack.addEventListener("pointerdown", onPointerDown);
-  window.addEventListener("pointermove", onPointerMove);
-  window.addEventListener("pointerup", onPointerUp);
-  window.addEventListener("pointercancel", onPointerCancel);
+  stack.addEventListener("pointermove", onPointerMove);
+  stack.addEventListener("pointerup", onPointerUp);
+  stack.addEventListener("pointercancel", () => {
+    dragging = false;
+    draggedCard = null;
+    currentX = 0;
+    stack.classList.remove("is-dragging");
+    render();
+  });
+  stack.addEventListener("dblclick", (event) => {
+    const card = event.target.closest(".card-stack-card");
+    if (card && card === order[0]) openPhoto(card);
+  });
+  stack.addEventListener("click", (event) => {
+    const card = event.target.closest(".card-stack-card");
+    if (card && card === order[0] && event.detail === 0) openPhoto(card);
+  });
+  document.getElementById("closeLightbox").addEventListener("click", () => lightbox.close());
+  lightbox.addEventListener("click", (event) => {
+    if (event.target === lightbox) lightbox.close();
+  });
+  lightbox.addEventListener("close", () => { lightboxImage.removeAttribute("src"); });
+  render();
 }
 
-// ---------- Spotlight ----------
-function initSpotlight() {
-  const cards = document.querySelectorAll(".card, .social-card, .discord-card");
-  cards.forEach((card) => {
-    const spot = card.querySelector(".spotlight");
-    if (!spot) return;
-    const color = card.getAttribute("data-spot");
-    if (color) spot.style.backgroundColor = color;
-    card.addEventListener("mousemove", (e) => {
-      const rect = card.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-      spot.style.left = x + "px";
-      spot.style.top = y + "px";
-    });
+function initializeAboutToggle() {
+  const button = document.getElementById("aboutToggle");
+  const panel = document.getElementById("about");
+  const content = document.getElementById("aboutContent");
+  if (!button || !panel || !content) return;
+  button.addEventListener("click", () => {
+    const expanded = button.getAttribute("aria-expanded") !== "true";
+    button.setAttribute("aria-expanded", String(expanded));
+    panel.classList.toggle("is-open", expanded);
+    content.hidden = !expanded;
   });
 }
 
-// ---------- Animaciones de entrada ----------
-function runEntranceAnimations() {
-  if (prefersReducedMotion()) {
-    document.querySelectorAll(".anim").forEach((el) => { el.style.opacity = 1; });
-    return;
+function initializeNavigation() {
+  const links = Array.from(document.querySelectorAll(".dock-link"));
+  const sections = links.map((link) => document.getElementById(link.dataset.section)).filter(Boolean);
+
+  function activate(id) {
+    links.forEach((link) => {
+      const active = link.dataset.section === id;
+      link.classList.toggle("is-active", active);
+      if (active) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    });
   }
-  if (typeof anime === "undefined") {
-    document.querySelectorAll(".anim").forEach((el) => { el.style.opacity = 1; });
-    return;
+
+  if ("IntersectionObserver" in window) {
+    const observer = new IntersectionObserver((entries) => {
+      const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+      if (visible[0]) activate(visible[0].target.id);
+    }, { rootMargin: "-25% 0px -55% 0px", threshold: [0, .2, .5, .8] });
+    sections.forEach((section) => observer.observe(section));
   }
-  const tl = anime.timeline({ easing: "easeOutExpo" });
-  tl.add({ targets: ".card-identity", opacity: [0, 1], translateY: [24, 0], duration: 700, delay: 120 })
-    .add({ targets: ".card-countdown", opacity: [0, 1], translateY: [24, 0], duration: 700 }, "-=520")
-    .add({ targets: ".card-about", opacity: [0, 1], translateY: [24, 0], duration: 600 }, "-=480")
-    .add({ targets: ".socials", opacity: [0, 1], translateY: [16, 0], duration: 400 }, "-=420")
-    .add({ targets: ".social-card, .discord-card", opacity: [0, 1], translateY: [20, 0], duration: 520, delay: anime.stagger(90) }, "-=360")
-    .add({ targets: ".footer-text", opacity: [0, 1], translateY: [12, 0], duration: 500 }, "-=200");
+  links.forEach((link) => link.addEventListener("click", () => activate(link.dataset.section)));
+
+  document.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const target = event.target;
+    if (target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
+    const key = event.key.toLowerCase();
+    const index = { "1": 0, "2": 1, "3": 2 }[key];
+    if (index !== undefined && links[index]) {
+      event.preventDefault();
+      links[index].click();
+    } else if (key === "t") {
+      event.preventDefault();
+      document.getElementById("themeToggle").click();
+    }
+  });
 }
 
-// ---------- Init ----------
-document.addEventListener("DOMContentLoaded", () => {
-  initTheme();
-
-  const toggle = document.getElementById("themeToggle");
-  if (toggle) {
-    toggle.addEventListener("click", () => {
-      const current = document.documentElement.getAttribute("data-theme");
-      applyTheme(current === "dark" ? "light" : "dark");
-    });
+async function registerServiceWorker() {
+  if (!("serviceWorker" in navigator) || !window.isSecureContext) return;
+  try {
+    await navigator.serviceWorker.register("sw.js");
+    if ("Notification" in window && readPreference(STORAGE_REMINDER) === "on" && Notification.permission === "granted") {
+      setReminderButton(true);
+      scheduleReminder();
+    }
+  } catch (error) {
+    console.error("No se pudo registrar el Service Worker.", error);
+    showToast("No se pudo activar el modo sin conexión.");
   }
+}
 
-  const copyBtn = document.querySelector(".copy-btn");
-  if (copyBtn) {
-    copyBtn.addEventListener("click", async (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const url = copyBtn.getAttribute("data-copy") || LINKS.discord;
-      const ok = await copyToClipboard(url);
-      if (ok) {
-        copyBtn.classList.add("is-copied");
-        setTimeout(() => copyBtn.classList.remove("is-copied"), 1600);
-      }
-      showToast(ok ? "Enlace copiado" : "No se pudo copiar");
-    });
-  }
-
-  const aboutToggle = document.getElementById("aboutToggle");
-  const aboutCard = document.getElementById("aboutCard");
-  const aboutContent = document.getElementById("aboutContent");
-  if (aboutToggle && aboutContent) {
-    aboutToggle.addEventListener("click", () => {
-      const open = aboutCard.classList.toggle("is-open");
-      aboutToggle.setAttribute("aria-expanded", open ? "true" : "false");
-      if (open) {
-        aboutContent.hidden = false;
-        if (typeof anime !== "undefined" && !prefersReducedMotion()) {
-          anime({ targets: aboutContent, opacity: [0, 1], translateY: [-8, 0], duration: 320, easing: "easeOutExpo" });
-        }
-      } else {
-        aboutContent.hidden = true;
-      }
-    });
-  }
-
-  document.querySelectorAll("a[href^='http']").forEach((a) => {
-    a.setAttribute("target", "_blank");
-    a.setAttribute("rel", "noopener noreferrer");
+function initialize() {
+  initializeTheme();
+  document.getElementById("themeToggle").addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    applyTheme(next, true);
+  });
+  document.getElementById("shareButton").addEventListener("click", shareProfile);
+  document.getElementById("calendarButton").addEventListener("click", downloadCalendarEvent);
+  document.getElementById("reminderButton").addEventListener("click", toggleReminder);
+  document.getElementById("copyDiscord").addEventListener("click", async () => {
+    const copied = await copyText(LINKS.discord);
+    const button = document.getElementById("copyDiscord");
+    button.classList.toggle("is-copied", copied);
+    showToast(copied ? "Invitación de Discord copiada." : "No se pudo copiar la invitación.");
+    setTimeout(() => button.classList.remove("is-copied"), 1800);
   });
 
-  initSpotlight();
-  initCardStack();
+  initializeAboutToggle();
+  initializeCardStack();
+  initializeNavigation();
+  updateCountdown();
+  setInterval(updateCountdown, 1000);
+  registerServiceWorker();
+}
 
-  tickCountdown();
-  setInterval(tickCountdown, 1000);
-
-  runEntranceAnimations();
-});
+document.addEventListener("DOMContentLoaded", initialize, { once: true });
