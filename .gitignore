@@ -9,3 +9,6 @@ backup-v6/
 # Sistema
 .DS_Store
 Thumbs.db
+
+# Dependencias
+node_modules/

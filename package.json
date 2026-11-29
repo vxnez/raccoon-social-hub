@@ -1,0 +1,24 @@
+{
+  "name": "raccoon-social-hub",
+  "version": "1.0.0",
+  "description": "",
+  "main": "app.js",
+  "scripts": {
+    "copy:morphicons": "node scripts/copy-morphicons.js",
+    "postinstall": "npm run copy:morphicons",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vxnez/raccoon-social-hub.git"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/vxnez/raccoon-social-hub/issues"
+  },
+  "homepage": "https://github.com/vxnez/raccoon-social-hub#readme",
+  "dependencies": {
+    "morphicons": "^2.0.2"
+  }
+}

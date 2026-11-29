@@ -146,6 +146,24 @@ button:focus-visible, a:focus-visible {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+morph-icon {
+  display: inline-grid;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-items: center;
+  flex: 0 0 20px;
+  color: currentColor;
+}
+morph-icon svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .theme-sun { display: none; }
 [data-theme="light"] .theme-moon { display: none; }
 [data-theme="light"] .theme-sun { display: block; }
