@@ -57,8 +57,12 @@ function applyTheme(theme, persist) {
     toggle.setAttribute("aria-label", lightMode ? "Cambiar a modo oscuro" : "Cambiar a modo claro");
   }
   if (themeIcon) {
-    // Mostrar el icono del modo opuesto al actual (el que se activará al pulsar)
-    themeIcon.set(THEME_ICONS[lightMode ? "dark" : "light"]);
+    const nextIcon = THEME_ICONS[lightMode ? "dark" : "light"];
+    // Forzar actualización del icono via attribute + morphTo para garantizar re-render
+    themeIcon.setAttribute("icon", nextIcon);
+    if (typeof themeIcon.morphTo === "function") {
+      themeIcon.morphTo(nextIcon);
+    }
   }
   const themeColor = document.querySelector('meta[name="theme-color"]');
   if (themeColor) themeColor.content = selected === "dark" ? "#141518" : "#f3f4f6";
@@ -559,7 +563,8 @@ async function loadTwitchClips() {
         <a class="clip-card" href="${clip.url}" target="_blank" rel="noopener noreferrer" aria-label="Clip de Twitch: ${escapeHtml(clip.title)}">
           <span class="clip-thumb" aria-hidden="true">
             <img src="${escapeHtml(thumbUrl)}" alt="${escapeHtml(clip.title)}" loading="lazy" decoding="async" draggable="false">
-            <span class="clip-badge">Twitch</span>
+            <span class="clip-badge clip-badge-twitch">Twitch</span>
+            <span class="clip-external" aria-label="Se abre en Twitch (nueva pestaña)">↗</span>
           </span>
           <span class="clip-info">
             <span class="clip-title">${escapeHtml(clip.title)}</span>
