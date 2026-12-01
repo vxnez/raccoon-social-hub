@@ -1,3 +1,8 @@
+/* ==========================================================================
+   raccoon-social-hub — app.js
+   Lógica de UI, PWA, localStorage, clips de Twitch y fondo animado
+   ========================================================================== */
+
 const LINKS = Object.freeze({
   tiktok: "https://www.tiktok.com/@vaan.afk",
   twitch: "https://www.twitch.tv/vaanafk",
@@ -11,13 +16,17 @@ const STORAGE_REMINDER = "vaan.streamReminder";
 const STORAGE_FAVORITES = "vaan.favorites";
 const STORAGE_CLIPS_SEEN = "vaan.clipsSeen";
 const STORAGE_VISIT_COUNT = "vaan.visitCount";
-const RING_CIRCUMFERENCE = 2 * Math.PI * 74;
+const RING_CIRCUMFERENCE = 2 * Math.PI * 70;
+
 const toast = document.getElementById("toast");
 let toastTimer;
 let reminderTimer;
+
 let favorites = new Set();
 let clipsSeen = new Set();
 let visitCount = 0;
+
+/* ---------- Utilidades ---------- */
 
 function showToast(message) {
   if (!toast) return;
@@ -28,11 +37,8 @@ function showToast(message) {
 }
 
 function readPreference(key) {
-  try {
-    return localStorage.getItem(key);
-  } catch (error) {
-    console.error(`No se pudo leer la preferencia "${key}".`, error);
-    return null;
+  try { return localStorage.getItem(key); } catch (e) {
+    console.error(`No se pudo leer "${key}".`, e); return null;
   }
 }
 
@@ -40,12 +46,14 @@ function writePreference(key, value) {
   try {
     localStorage.setItem(key, value);
     return true;
-  } catch (error) {
-    console.error(`No se pudo guardar la preferencia "${key}".`, error);
+  } catch (e) {
+    console.error(`No se pudo guardar "${key}".`, e);
     showToast("No se pudo guardar esta preferencia en el dispositivo.");
     return false;
   }
 }
+
+/* ---------- Favoritos ---------- */
 
 function loadFavorites() {
   try {
@@ -54,17 +62,12 @@ function loadFavorites() {
       const arr = JSON.parse(raw);
       if (Array.isArray(arr)) favorites = new Set(arr);
     }
-  } catch (error) {
-    console.error("No se pudieron cargar los favoritos.", error);
-  }
+  } catch (e) { console.error("No se pudieron cargar los favoritos.", e); }
 }
 
 function saveFavorites() {
-  try {
-    writePreference(STORAGE_FAVORITES, JSON.stringify([...favorites]));
-  } catch (error) {
-    console.error("No se pudieron guardar los favoritos.", error);
-  }
+  try { writePreference(STORAGE_FAVORITES, JSON.stringify([...favorites])); }
+  catch (e) { console.error("No se pudieron guardar los favoritos.", e); }
 }
 
 function loadClipsSeen() {
@@ -74,17 +77,12 @@ function loadClipsSeen() {
       const arr = JSON.parse(raw);
       if (Array.isArray(arr)) clipsSeen = new Set(arr);
     }
-  } catch (error) {
-    console.error("No se pudo cargar el historial de clips.", error);
-  }
+  } catch (e) { console.error("No se pudo cargar el historial de clips.", e); }
 }
 
 function saveClipsSeen() {
-  try {
-    writePreference(STORAGE_CLIPS_SEEN, JSON.stringify([...clipsSeen]));
-  } catch (error) {
-    console.error("No se pudo guardar el historial de clips.", error);
-  }
+  try { writePreference(STORAGE_CLIPS_SEEN, JSON.stringify([...clipsSeen])); }
+  catch (e) { console.error("No se pudo guardar el historial de clips.", e); }
 }
 
 function loadVisitCount() {
@@ -93,8 +91,8 @@ function loadVisitCount() {
     visitCount = raw ? parseInt(raw, 10) || 0 : 0;
     visitCount += 1;
     writePreference(STORAGE_VISIT_COUNT, String(visitCount));
-  } catch (error) {
-    console.error("No se pudo cargar el contador de visitas.", error);
+  } catch (e) {
+    console.error("No se pudo cargar el contador de visitas.", e);
     visitCount = 1;
   }
 }
@@ -135,9 +133,7 @@ function updateFavoriteButton(platform, pressed) {
   if (btn) btn.setAttribute("aria-pressed", String(pressed));
 }
 
-function isClipSeen(clipId) {
-  return clipsSeen.has(clipId);
-}
+function isClipSeen(clipId) { return clipsSeen.has(clipId); }
 
 function markClipSeen(clipId) {
   clipsSeen.add(clipId);
@@ -158,15 +154,17 @@ function resetAllPreferences() {
     applyTheme("dark", true);
     renderVisitCount();
     showToast("Preferencias restablecidas.");
-  } catch (error) {
-    console.error("No se pudieron restablecer las preferencias.", error);
+  } catch (e) {
+    console.error("No se pudieron restablecer las preferencias.", e);
     showToast("No se pudieron restablecer las preferencias.");
   }
 }
 
+/* ---------- Tema ---------- */
+
 const THEME_ICONS = {
-  dark: "M20.2 15.1A8.4 8.4 0 0 1 8.9 3.8 8.8 8.8 0 1 0 20.2 15.1Z", // luna (modo oscuro, mostrar sol al pulsar)
-  light: "M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42", // sol (modo claro, mostrar luna al pulsar)
+  dark: "M20.2 15.1A8.4 8.4 0 0 1 8.9 3.8 8.8 8.8 0 1 0 20.2 15.1Z",
+  light: "M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42",
 };
 
 function applyTheme(theme, persist) {
@@ -181,14 +179,11 @@ function applyTheme(theme, persist) {
   }
   if (themeIcon) {
     const nextIcon = THEME_ICONS[lightMode ? "dark" : "light"];
-    // Forzar actualización del icono via attribute + morphTo para garantizar re-render
     themeIcon.setAttribute("icon", nextIcon);
-    if (typeof themeIcon.morphTo === "function") {
-      themeIcon.morphTo(nextIcon);
-    }
+    if (typeof themeIcon.morphTo === "function") themeIcon.morphTo(nextIcon);
   }
   const themeColor = document.querySelector('meta[name="theme-color"]');
-  if (themeColor) themeColor.content = selected === "dark" ? "#141518" : "#f3f4f6";
+  if (themeColor) themeColor.content = selected === "dark" ? "#0a0a0f" : "#f7f8fa";
   if (persist) writePreference(STORAGE_THEME, selected);
 }
 
@@ -198,16 +193,13 @@ function initializeTheme() {
   applyTheme(preference || (systemPrefersLight ? "light" : "dark"), false);
 }
 
+/* ---------- Portapapeles ---------- */
+
 async function copyText(text) {
   if (navigator.clipboard && window.isSecureContext) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch (error) {
-      console.warn("El portapapeles del navegador rechazó la copia; se intentará el método alternativo.", error);
-    }
+    try { await navigator.clipboard.writeText(text); return true; }
+    catch (e) { console.warn("Portapapeles rechazó la copia; método alternativo.", e); }
   }
-
   const field = document.createElement("textarea");
   field.value = text;
   field.setAttribute("readonly", "");
@@ -216,33 +208,24 @@ async function copyText(text) {
   document.body.appendChild(field);
   field.select();
   let copied = false;
-  try {
-    copied = document.execCommand("copy");
-  } catch (error) {
-    console.error("No se pudo copiar el texto al portapapeles.", error);
-  } finally {
-    field.remove();
-  }
+  try { copied = document.execCommand("copy"); }
+  catch (e) { console.error("No se pudo copiar al portapapeles.", e); }
+  finally { field.remove(); }
   return copied;
 }
 
+/* ---------- Zona horaria y cuenta regresiva ---------- */
+
 function getZonedParts(date, timeZone) {
   const values = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
+    timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
   }).formatToParts(date);
-  return Object.fromEntries(values.filter((part) => part.type !== "literal").map((part) => [part.type, Number(part.value)]));
+  return Object.fromEntries(values.filter((p) => p.type !== "literal").map((p) => [p.type, Number(p.value)]));
 }
 
 function zonedDateTimeToUtc(year, month, day, hour, minute, second, timeZone) {
-  const desiredUtc = Date.UTC(year, month - 1, day, hour, minute, second);
-  let timestamp = desiredUtc;
+  let timestamp = Date.UTC(year, month - 1, day, hour, minute, second);
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const zoned = getZonedParts(new Date(timestamp), timeZone);
     const representedUtc = Date.UTC(zoned.year, zoned.month - 1, zoned.day, zoned.hour, zoned.minute, zoned.second);
@@ -251,6 +234,8 @@ function zonedDateTimeToUtc(year, month, day, hour, minute, second, timeZone) {
     if (correction === 0) break;
   }
   return new Date(timestamp);
+
+  function desiredUtc() { return Date.UTC(year, month - 1, day, hour, minute, second); }
 }
 
 function nextStreamAt(now) {
@@ -261,7 +246,7 @@ function nextStreamAt(now) {
 }
 
 function updateCountdown() {
-  const panel = document.querySelector(".countdown-panel");
+  const panel = document.querySelector(".countdown-card");
   if (!panel) return;
   const now = new Date();
   const current = getZonedParts(now, TIME_ZONE);
@@ -282,12 +267,12 @@ function updateCountdown() {
   const hours = Math.floor(remaining / 3600);
   const minutes = Math.floor((remaining % 3600) / 60);
   const seconds = remaining % 60;
-  const hoursNode = document.getElementById("cdHours");
-  const minutesNode = document.getElementById("cdMinutes");
-  const secondsNode = document.getElementById("cdSeconds");
-  if (hoursNode) hoursNode.textContent = String(hours).padStart(2, "0");
-  if (minutesNode) minutesNode.textContent = String(minutes).padStart(2, "0");
-  if (secondsNode) secondsNode.textContent = String(seconds).padStart(2, "0");
+  const hNode = document.getElementById("cdHours");
+  const mNode = document.getElementById("cdMinutes");
+  const sNode = document.getElementById("cdSeconds");
+  if (hNode) hNode.textContent = String(hours).padStart(2, "0");
+  if (mNode) mNode.textContent = String(minutes).padStart(2, "0");
+  if (sNode) sNode.textContent = String(seconds).padStart(2, "0");
 
   const elapsed = Math.max(0, 86400 - remaining);
   const progress = Math.min(1, elapsed / 86400);
@@ -295,12 +280,13 @@ function updateCountdown() {
   if (ring) ring.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - progress));
 }
 
+/* ---------- Calendario ---------- */
+
 function icsLocalDate(date) {
   const parts = getZonedParts(date, TIME_ZONE);
-  const pad = (value) => String(value).padStart(2, "0");
+  const pad = (v) => String(v).padStart(2, "0");
   return `${parts.year}${pad(parts.month)}${pad(parts.day)}T${pad(parts.hour)}${pad(parts.minute)}${pad(parts.second)}`;
 }
-
 function icsUtcDate(date) {
   return date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 }
@@ -308,38 +294,21 @@ function icsUtcDate(date) {
 function downloadCalendarEvent() {
   const start = nextStreamAt();
   const contents = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//vaan.afk//Recordatorio de directo//ES",
-    "CALSCALE:GREGORIAN",
-    "METHOD:PUBLISH",
-    "BEGIN:VTIMEZONE",
-    "TZID:America/Mexico_City",
-    "X-LIC-LOCATION:America/Mexico_City",
-    "BEGIN:STANDARD",
-    "TZOFFSETFROM:-0600",
-    "TZOFFSETTO:-0600",
-    "TZNAME:CST",
-    "DTSTART:19700101T000000",
-    "END:STANDARD",
-    "END:VTIMEZONE",
-    "BEGIN:VEVENT",
-    "UID:vaan-afk-daily-stream@vaan.afk",
+    "BEGIN:VCALENDAR", "VERSION:2.0",
+    "PRODID:-//vaan.afk//Recordatorio de directo//ES", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+    "BEGIN:VTIMEZONE", "TZID:America/Mexico_City", "X-LIC-LOCATION:America/Mexico_City",
+    "BEGIN:STANDARD", "TZOFFSETFROM:-0600", "TZOFFSETTO:-0600", "TZNAME:CST",
+    "DTSTART:19700101T000000", "END:STANDARD", "END:VTIMEZONE",
+    "BEGIN:VEVENT", "UID:vaan-afk-daily-stream@vaan.afk",
     `DTSTAMP:${icsUtcDate(new Date())}`,
     `DTSTART;TZID=America/Mexico_City:${icsLocalDate(start)}`,
-    "DURATION:PT2H",
-    "RRULE:FREQ=DAILY",
+    "DURATION:PT2H", "RRULE:FREQ=DAILY",
     "SUMMARY:Directo diario de vaan.afk",
     "DESCRIPTION:Comienza en TikTok y Twitch a las 21:00, hora de México.",
     `URL:${LINKS.twitch}`,
-    "BEGIN:VALARM",
-    "TRIGGER:-PT10M",
-    "ACTION:DISPLAY",
-    "DESCRIPTION:El directo de vaan.afk comienza en 10 minutos.",
-    "END:VALARM",
-    "END:VEVENT",
-    "END:VCALENDAR",
-    "",
+    "BEGIN:VALARM", "TRIGGER:-PT10M", "ACTION:DISPLAY",
+    "DESCRIPTION:El directo de vaan.afk comienza en 10 minutos.", "END:VALARM",
+    "END:VEVENT", "END:VCALENDAR", "",
   ].join("\r\n");
   const file = new Blob([contents], { type: "text/calendar;charset=utf-8" });
   const url = URL.createObjectURL(file);
@@ -353,20 +322,22 @@ function downloadCalendarEvent() {
   showToast("Recordatorio diario descargado.");
 }
 
+/* ---------- Compartir ---------- */
+
 async function shareProfile() {
   const shareData = { title: "vaan.afk", text: "Directos, redes y comunidad Vanchos", url: window.location.href };
   if (navigator.share && (!navigator.canShare || navigator.canShare(shareData))) {
-    try {
-      await navigator.share(shareData);
-      return;
-    } catch (error) {
-      if (error.name === "AbortError") return;
-      console.warn("No se pudo abrir el menú para compartir.", error);
+    try { await navigator.share(shareData); return; }
+    catch (e) {
+      if (e.name === "AbortError") return;
+      console.warn("No se pudo abrir el menú para compartir.", e);
     }
   }
   const copied = await copyText(window.location.href);
   showToast(copied ? "Enlace del perfil copiado." : "No se pudo compartir ni copiar el enlace.");
 }
+
+/* ---------- Notificaciones / Recordatorio ---------- */
 
 function setReminderButton(enabled) {
   const button = document.getElementById("reminderButton");
@@ -385,8 +356,8 @@ async function showStreamNotification() {
       tag: "vaan-afk-daily-stream",
       data: { url: LINKS.twitch },
     });
-  } catch (error) {
-    console.error("No se pudo mostrar el recordatorio del directo.", error);
+  } catch (e) {
+    console.error("No se pudo mostrar el recordatorio.", e);
     showToast("No se pudo mostrar la notificación. Revisa los permisos del navegador.");
   }
 }
@@ -406,7 +377,6 @@ async function toggleReminder() {
     showToast("Este navegador no admite notificaciones web.");
     return;
   }
-
   if (readPreference(STORAGE_REMINDER) === "on") {
     if (!writePreference(STORAGE_REMINDER, "off")) return;
     if (reminderTimer) clearTimeout(reminderTimer);
@@ -414,18 +384,15 @@ async function toggleReminder() {
     showToast("Recordatorio desactivado.");
     return;
   }
-
   if (!("serviceWorker" in navigator) || !window.isSecureContext) {
     showToast("Las notificaciones requieren HTTPS o una dirección local segura.");
     return;
   }
-
   let permission = Notification.permission;
   if (permission === "default") {
-    try {
-      permission = await Notification.requestPermission();
-    } catch (error) {
-      console.error("No se pudo solicitar permiso para las notificaciones.", error);
+    try { permission = await Notification.requestPermission(); }
+    catch (e) {
+      console.error("No se pudo solicitar permiso.", e);
       showToast("No se pudo solicitar permiso para las notificaciones.");
       return;
     }
@@ -439,6 +406,164 @@ async function toggleReminder() {
   scheduleReminder();
   showToast("Aviso diario activado para las 21:00 MX.");
 }
+
+/* ---------- Clips de Twitch ---------- */
+
+async function loadTwitchClips() {
+  const grid = document.getElementById("clipsGrid");
+  const note = document.getElementById("clipsNote");
+  if (!grid || !note) return;
+
+  const CLIP_LIMIT = 5;
+  const TWITCH_LOGIN = "vaanafk";
+
+  function setLoading() {
+    grid.innerHTML = `<li style="grid-column: 1 / -1; text-align: center; color: var(--muted); font-size: 13px; padding: 32px 0;">Cargando clips recientes de Twitch…</li>`;
+  }
+  function setError(message) {
+    grid.innerHTML = `<li style="grid-column: 1 / -1; text-align: center; color: var(--dim); font-size: 12px; padding: 32px 0;">${message}</li>`;
+    note.textContent = "No se pudieron cargar los clips de Twitch en este momento.";
+  }
+  function escapeHtml(text) {
+    const div = document.createElement("div");
+    div.textContent = text ?? "";
+    return div.innerHTML;
+  }
+
+  setLoading();
+
+  try {
+    const clientId = "kimne78jy33v9b5t1r2c4w6n7z8e3q";
+    const usersResp = await fetch(`https://api.twitch.tv/helix/users?login=${TWITCH_LOGIN}`, {
+      headers: { "Client-ID": clientId },
+    });
+    if (!usersResp.ok) throw new Error(`No se pudo obtener el canal (${usersResp.status})`);
+    const usersData = await usersResp.json();
+    const broadcasterId = usersData.data && usersData.data[0] ? usersData.data[0].id : null;
+    if (!broadcasterId) throw new Error("No se encontró el canal de Twitch.");
+
+    const clipsResp = await fetch(
+      `https://api.twitch.tv/helix/clips?broadcaster_id=${broadcasterId}&first=${CLIP_LIMIT}`,
+      { headers: { "Client-ID": clientId } },
+    );
+    if (!clipsResp.ok) throw new Error(`No se pudieron obtener los clips (${clipsResp.status})`);
+    const clipsData = await clipsResp.json();
+    renderClips(clipsData.data || []);
+  } catch (e) {
+    console.warn("No se pudieron cargar los clips de Twitch vía API.", e);
+    setError("Los clips de Twitch no pudieron cargarse (sitio estático sin backend). Visita el canal de Twitch para ver los clips.");
+  }
+
+  function renderClips(clips) {
+    if (!clips || clips.length === 0) {
+      setError("No hay clips recientes disponibles.");
+      return;
+    }
+    grid.innerHTML = "";
+    clips.slice(0, CLIP_LIMIT).forEach((clip) => {
+      const li = document.createElement("li");
+      const thumbnail = clip.thumbnail_url || "";
+      const thumbUrl = thumbnail.replace("{width}", "480").replace("{height}", "270");
+      const createdAt = clip.created_at ? new Date(clip.created_at).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" }) : "";
+      const duration = clip.duration ? `${Math.floor(clip.duration / 60)}:${String(clip.duration % 60).padStart(2, "0")}` : "";
+      const views = clip.view_count ? `· ${clip.view_count} vistas` : "";
+      const isSeen = isClipSeen(clip.id);
+      li.innerHTML = `
+        <a class="clip-card" href="${clip.url}" target="_blank" rel="noopener noreferrer" aria-label="Clip de Twitch: ${escapeHtml(clip.title)}" data-clip-id="${escapeHtml(clip.id)}">
+          <span class="clip-thumb" aria-hidden="true">
+            <img src="${escapeHtml(thumbUrl)}" alt="${escapeHtml(clip.title)}" loading="lazy" decoding="async" draggable="false">
+            <span class="clip-badge clip-badge-twitch">Twitch</span>
+            <span class="clip-external" aria-label="Se abre en Twitch (nueva pestaña)">↗</span>
+            ${isSeen ? '<span class="clip-seen">Visto</span>' : ""}
+          </span>
+          <span class="clip-info">
+            <span class="clip-title">${escapeHtml(clip.title)}</span>
+            <span class="clip-meta">${createdAt} ${views} ${duration ? "· " + duration : ""}</span>
+          </span>
+          <morph-icon class="clip-arrow" icon="M7 17 17 7M7 7h10v10" size="18" label=""></morph-icon>
+        </a>
+      `;
+      li.querySelector("a").addEventListener("click", () => {
+        markClipSeen(clip.id);
+        const seenBadge = li.querySelector(".clip-seen");
+        if (seenBadge) seenBadge.hidden = false;
+      });
+      grid.appendChild(li);
+    });
+    note.textContent = `Últimos ${clips.length} clips de vaan.afk en Twitch.`;
+  }
+}
+
+/* ---------- Fondo animado (canvas) ---------- */
+
+function initBgCanvas() {
+  const canvas = document.getElementById("bgCanvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  let width, height;
+  let particles = [];
+
+  function resize() {
+    width = canvas.width = window.innerWidth;
+    height = canvas.height = window.innerHeight;
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  class Particle {
+    constructor() {
+      this.x = Math.random() * width;
+      this.y = Math.random() * height;
+      this.vx = (Math.random() - 0.5) * 0.4;
+      this.vy = (Math.random() - 0.5) * 0.4;
+      this.size = Math.random() * 2 + 1;
+      this.hue = Math.random() > 0.5 ? 180 : 280; // cian o magenta
+      this.alpha = Math.random() * 0.4 + 0.1;
+    }
+    update() {
+      this.x += this.vx;
+      this.y += this.vy;
+      if (this.x < 0 || this.x > width) this.vx *= -1;
+      if (this.y < 0 || this.y > height) this.vy *= -1;
+    }
+    draw() {
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+      ctx.fillStyle = `hsla(${this.hue}, 100%, 60%, ${this.alpha})`;
+      ctx.fill();
+    }
+  }
+
+  for (let i = 0; i < 40; i++) particles.push(new Particle());
+
+  function animate() {
+    ctx.clearRect(0, 0, width, height);
+    particles.forEach((p) => {
+      p.update();
+      p.draw();
+    });
+    // líneas entre partículas cercanas
+    for (let i = 0; i < particles.length; i++) {
+      for (let j = i + 1; j < particles.length; j++) {
+        const dx = particles[i].x - particles[j].x;
+        const dy = particles[i].y - particles[j].y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < 120) {
+          ctx.beginPath();
+          ctx.moveTo(particles[i].x, particles[i].y);
+          ctx.lineTo(particles[j].x, particles[j].y);
+          ctx.strokeStyle = `rgba(0, 255, 200, ${0.05 * (1 - dist / 120)})`;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+    }
+    requestAnimationFrame(animate);
+  }
+  animate();
+}
+
+/* ---------- Componentes ---------- */
 
 const STACK_TRANSFORMS = [
   { x: 0, y: 0, rotate: 0, scale: 1, opacity: 1 },
@@ -610,6 +735,8 @@ function initializeNavigation() {
   });
 }
 
+/* ---------- Service Worker ---------- */
+
 async function registerServiceWorker() {
   if (!("serviceWorker" in navigator) || !window.isSecureContext) return;
   try {
@@ -624,7 +751,10 @@ async function registerServiceWorker() {
   }
 }
 
+/* ---------- Inicialización ---------- */
+
 function initialize() {
+  initBgCanvas();
   initializeTheme();
   document.getElementById("themeToggle").addEventListener("click", () => {
     const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
@@ -674,97 +804,6 @@ function initialize() {
   renderVisitCount();
   updateConnectionStatus();
   loadTwitchClips();
-}
-
-async function loadTwitchClips() {
-  const grid = document.getElementById("clipsGrid");
-  const note = document.getElementById("clipsNote");
-  if (!grid || !note) return;
-
-  const CLIP_LIMIT = 5;
-  const TWITCH_LOGIN = "vaanafk";
-  const TWITCH_CLIPS_URL = `https://www.twitch.tv/${TWITCH_LOGIN}/clips?range=all`;
-
-  function setLoading() {
-    grid.innerHTML = `<li style="grid-column: 1 / -1; text-align: center; color: var(--muted); font-size: 13px; padding: 24px 0;">Cargando clips recientes de Twitch…</li>`;
-  }
-
-  function setError(message) {
-    grid.innerHTML = `<li style="grid-column: 1 / -1; text-align: center; color: var(--dim); font-size: 12px; padding: 24px 0;">${message}</li>`;
-    note.textContent = "No se pudieron cargar los clips de Twitch en este momento.";
-  }
-
-  function renderClips(clips) {
-    if (!clips || clips.length === 0) {
-      setError("No hay clips recientes disponibles.");
-      return;
-    }
-    grid.innerHTML = "";
-    clips.slice(0, CLIP_LIMIT).forEach((clip) => {
-      const li = document.createElement("li");
-      const thumbnail = clip.thumbnail_url || "";
-      // Twitch thumbnails son templates: reemplazar {width}x{height}
-      const thumbUrl = thumbnail.replace("{width}", "480").replace("{height}", "270");
-      const createdAt = clip.created_at ? new Date(clip.created_at).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" }) : "";
-      const duration = clip.duration ? `${Math.floor(clip.duration / 60)}:${String(clip.duration % 60).padStart(2, "0")}` : "";
-      const views = clip.view_count ? `· ${clip.view_count} vistas` : "";
-      const isSeen = isClipSeen(clip.id);
-      li.innerHTML = `
-        <a class="clip-card" href="${clip.url}" target="_blank" rel="noopener noreferrer" aria-label="Clip de Twitch: ${escapeHtml(clip.title)}" data-clip-id="${escapeHtml(clip.id)}">
-          <span class="clip-thumb" aria-hidden="true">
-            <img src="${escapeHtml(thumbUrl)}" alt="${escapeHtml(clip.title)}" loading="lazy" decoding="async" draggable="false">
-            <span class="clip-badge clip-badge-twitch">Twitch</span>
-            <span class="clip-external" aria-label="Se abre en Twitch (nueva pestaña)">↗</span>
-            ${isSeen ? '<span class="clip-seen">Visto</span>' : ""}
-          </span>
-          <span class="clip-info">
-            <span class="clip-title">${escapeHtml(clip.title)}</span>
-            <span class="clip-meta">${createdAt} ${views} ${duration ? "· " + duration : ""}</span>
-          </span>
-          <morph-icon class="clip-arrow" icon="M7 17 17 7M7 7h10v10" size="18" label=""></morph-icon>
-        </a>
-      `;
-      li.querySelector("a").addEventListener("click", () => {
-        markClipSeen(clip.id);
-        const seenBadge = li.querySelector(".clip-seen");
-        if (seenBadge) seenBadge.hidden = false;
-      });
-      grid.appendChild(li);
-    });
-    note.textContent = `Últimos ${clips.length} clips de vaan.afk en Twitch.`;
-  }
-
-  function escapeHtml(text) {
-    const div = document.createElement("div");
-    div.textContent = text ?? "";
-    return div.innerHTML;
-  }
-
-  setLoading();
-
-  try {
-    // Intento 1: API pública de Twitch (requiere Client-ID, puede fallar sin credenciales)
-    const clientId = "kimne78jy33v9b5t1r2c4w6n7z8e3q"; // Client-ID público de ejemplo (Twitch embed)
-    const usersResp = await fetch(`https://api.twitch.tv/helix/users?login=${TWITCH_LOGIN}`, {
-      headers: { "Client-ID": clientId },
-    });
-    if (!usersResp.ok) throw new Error(`No se pudo obtener el canal de Twitch (${usersResp.status})`);
-    const usersData = await usersResp.json();
-    const broadcasterId = usersData.data && usersData.data[0] ? usersData.data[0].id : null;
-    if (!broadcasterId) throw new Error("No se encontró el canal de Twitch.");
-
-    const clipsResp = await fetch(
-      `https://api.twitch.tv/helix/clips?broadcaster_id=${broadcasterId}&first=${CLIP_LIMIT}`,
-      { headers: { "Client-ID": clientId } },
-    );
-    if (!clipsResp.ok) throw new Error(`No se pudieron obtener los clips (${clipsResp.status})`);
-    const clipsData = await clipsResp.json();
-    renderClips(clipsData.data || []);
-  } catch (error) {
-    console.warn("No se pudieron cargar los clips de Twitch vía API.", error);
-    // Intento 2: fallback informativo (sitio estático sin backend no puede sortear CORS de la web de Twitch)
-    setError("Los clips de Twitch no pudieron cargarse (sitio estático sin backend). Visita el canal de Twitch para ver los clips.");
-  }
 }
 
 document.addEventListener("DOMContentLoaded", initialize, { once: true });
