@@ -58,7 +58,7 @@ function applyTheme(theme, persist) {
   }
   if (themeIcon) {
     // Mostrar el icono del modo opuesto al actual (el que se activará al pulsar)
-    themeIcon.setAttribute("icon", THEME_ICONS[lightMode ? "dark" : "light"]);
+    themeIcon.set(THEME_ICONS[lightMode ? "dark" : "light"]);
   }
   const themeColor = document.querySelector('meta[name="theme-color"]');
   if (themeColor) themeColor.content = selected === "dark" ? "#141518" : "#f3f4f6";
