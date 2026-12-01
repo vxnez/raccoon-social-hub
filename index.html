@@ -41,6 +41,7 @@
   <script src="app.js" defer></script>
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Saltar al contenido</a>
   <div class="ascii-watermark" aria-hidden="true">
     <pre>      /\_____/\
      /  o   o  \
@@ -63,14 +64,14 @@
       <button class="icon-button" id="shareButton" type="button" aria-label="Compartir perfil" title="Compartir perfil">
         <morph-icon icon="M12 16V4M12 4 7.5 8.5M12 4l4.5 4.5M5 13v6h14v-6" size="20" label=""></morph-icon>
       </button>
-      <button class="icon-button" id="themeToggle" type="button" aria-label="Cambiar a modo claro" aria-pressed="true" title="Cambiar tema (T)">
+      <button class="icon-button" id="themeToggle" type="button" aria-label="Cambiar a modo claro" aria-pressed="false" title="Cambiar tema (T)">
         <morph-icon class="theme-moon" icon="M20.2 15.1A8.4 8.4 0 0 1 8.9 3.8 8.8 8.8 0 1 0 20.2 15.1Z" size="20" label=""></morph-icon>
         <morph-icon class="theme-sun" icon="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42" size="20" label=""></morph-icon>
       </button>
     </div>
   </header>
 
-  <main class="shell">
+  <main class="shell" id="main-content" tabindex="-1">
     <section class="dashboard" id="directo" aria-label="Inicio y próximo directo">
       <article class="panel identity-panel">
         <div class="identity-heading">

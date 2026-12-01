@@ -65,6 +65,27 @@ button:focus-visible, a:focus-visible {
 }
 ::selection { background: var(--accent); color: #fff; }
 
+.skip-link {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%) translateY(-100%);
+  background: var(--accent);
+  color: #fff;
+  padding: 10px 16px;
+  z-index: 1000;
+  text-decoration: none;
+  font-weight: 700;
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  transition: transform 150ms ease;
+}
+.skip-link:focus {
+  transform: translateX(-50%) translateY(0);
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
 .ascii-watermark {
   position: fixed;
   inset: auto 3vw 11vh auto;
