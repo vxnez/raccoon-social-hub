@@ -1173,10 +1173,45 @@ h1 span { color: var(--accent-hover); }
 }
 .clips-note { margin: 14px 0 0; color: var(--dim); font-size: 11px; text-align: center; }
 
+.clip-seen {
+  position: absolute; bottom: 8px; right: 8px;
+  font-size: 9px; color: #fff; background: var(--accent);
+  padding: 2px 6px; border-radius: 6px;
+}
+
 @keyframes clipPulse {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: .6; transform: scale(1.15); }
 }
+
+/* ---------- Connection badge ---------- */
+.connection-badge.is-offline { color: #c83c48; border-color: #c83c48; background: rgba(200, 60, 72, 0.15); }
+.connection-badge.is-offline .status-dot { background: #c83c48; }
+.connection-badge.is-offline span { color: #c83c48; }
+
+/* ---------- Favorite button ---------- */
+.favorite-button {
+  display: inline-grid; place-items: center;
+  width: 32px; height: 32px; padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  background: var(--surface-raised);
+  cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease, transform 150ms ease;
+}
+.favorite-button:hover { color: var(--accent); border-color: var(--border-strong); transform: scale(1.05); }
+.favorite-button[aria-pressed="true"] { color: #c83c48; border-color: #c83c48; background: rgba(200, 60, 72, 0.15); }
+.favorite-button[aria-pressed="true"]:hover { color: #a8313d; border-color: #a8313d; }
+.favorite-button svg, .favorite-button morph-icon { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.favorite-button-discord { color: var(--discord); border-color: var(--discord); background: rgba(88, 101, 242, 0.15); }
+
+/* ---------- Visit count ---------- */
+.visit-count { margin-left: 10px; color: var(--dim); font-size: 11px; }
+
+/* ---------- About actions ---------- */
+.about-actions { margin-top: 18px; }
+.about-actions .quiet-button { width: 100%; justify-content: center; }
 
 /* ---------- Prefers reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {

@@ -8,10 +8,16 @@ const LINKS = Object.freeze({
 const TIME_ZONE = "America/Mexico_City";
 const STORAGE_THEME = "vaan.theme";
 const STORAGE_REMINDER = "vaan.streamReminder";
+const STORAGE_FAVORITES = "vaan.favorites";
+const STORAGE_CLIPS_SEEN = "vaan.clipsSeen";
+const STORAGE_VISIT_COUNT = "vaan.visitCount";
 const RING_CIRCUMFERENCE = 2 * Math.PI * 74;
 const toast = document.getElementById("toast");
 let toastTimer;
 let reminderTimer;
+let favorites = new Set();
+let clipsSeen = new Set();
+let visitCount = 0;
 
 function showToast(message) {
   if (!toast) return;
@@ -38,6 +44,123 @@ function writePreference(key, value) {
     console.error(`No se pudo guardar la preferencia "${key}".`, error);
     showToast("No se pudo guardar esta preferencia en el dispositivo.");
     return false;
+  }
+}
+
+function loadFavorites() {
+  try {
+    const raw = localStorage.getItem(STORAGE_FAVORITES);
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) favorites = new Set(arr);
+    }
+  } catch (error) {
+    console.error("No se pudieron cargar los favoritos.", error);
+  }
+}
+
+function saveFavorites() {
+  try {
+    writePreference(STORAGE_FAVORITES, JSON.stringify([...favorites]));
+  } catch (error) {
+    console.error("No se pudieron guardar los favoritos.", error);
+  }
+}
+
+function loadClipsSeen() {
+  try {
+    const raw = localStorage.getItem(STORAGE_CLIPS_SEEN);
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) clipsSeen = new Set(arr);
+    }
+  } catch (error) {
+    console.error("No se pudo cargar el historial de clips.", error);
+  }
+}
+
+function saveClipsSeen() {
+  try {
+    writePreference(STORAGE_CLIPS_SEEN, JSON.stringify([...clipsSeen]));
+  } catch (error) {
+    console.error("No se pudo guardar el historial de clips.", error);
+  }
+}
+
+function loadVisitCount() {
+  try {
+    const raw = localStorage.getItem(STORAGE_VISIT_COUNT);
+    visitCount = raw ? parseInt(raw, 10) || 0 : 0;
+    visitCount += 1;
+    writePreference(STORAGE_VISIT_COUNT, String(visitCount));
+  } catch (error) {
+    console.error("No se pudo cargar el contador de visitas.", error);
+    visitCount = 1;
+  }
+}
+
+function renderVisitCount() {
+  const el = document.getElementById("visitCountNumber");
+  const container = document.getElementById("visitCount");
+  if (el) el.textContent = String(visitCount);
+  if (container) container.hidden = false;
+}
+
+function updateConnectionStatus() {
+  const badge = document.getElementById("connectionBadge");
+  const badgeText = document.getElementById("connectionBadgeText");
+  if (!badge || !badgeText) return;
+  const online = navigator.onLine;
+  badge.classList.toggle("is-offline", !online);
+  badgeText.textContent = online ? "En línea" : "Sin conexión";
+  badge.setAttribute("aria-label", online ? "Conexión: en línea" : "Conexión: sin conexión");
+}
+
+function toggleFavorite(platform) {
+  if (favorites.has(platform)) {
+    favorites.delete(platform);
+    saveFavorites();
+    updateFavoriteButton(platform, false);
+    showToast(`${platform} eliminado de favoritos.`);
+  } else {
+    favorites.add(platform);
+    saveFavorites();
+    updateFavoriteButton(platform, true);
+    showToast(`${platform} añadido a favoritos.`);
+  }
+}
+
+function updateFavoriteButton(platform, pressed) {
+  const btn = document.getElementById(`fav-${platform}`);
+  if (btn) btn.setAttribute("aria-pressed", String(pressed));
+}
+
+function isClipSeen(clipId) {
+  return clipsSeen.has(clipId);
+}
+
+function markClipSeen(clipId) {
+  clipsSeen.add(clipId);
+  saveClipsSeen();
+}
+
+function resetAllPreferences() {
+  try {
+    localStorage.removeItem(STORAGE_THEME);
+    localStorage.removeItem(STORAGE_REMINDER);
+    localStorage.removeItem(STORAGE_FAVORITES);
+    localStorage.removeItem(STORAGE_CLIPS_SEEN);
+    localStorage.removeItem(STORAGE_VISIT_COUNT);
+    favorites = new Set();
+    clipsSeen = new Set();
+    visitCount = 0;
+    document.querySelectorAll(".favorite-button").forEach((btn) => btn.setAttribute("aria-pressed", "false"));
+    applyTheme("dark", true);
+    renderVisitCount();
+    showToast("Preferencias restablecidas.");
+  } catch (error) {
+    console.error("No se pudieron restablecer las preferencias.", error);
+    showToast("No se pudieron restablecer las preferencias.");
   }
 }
 
@@ -518,12 +641,38 @@ function initialize() {
     setTimeout(() => button.classList.remove("is-copied"), 1800);
   });
 
+  document.getElementById("resetPreferences").addEventListener("click", () => {
+    resetAllPreferences();
+  });
+
+  ["tiktok", "twitch", "instagram", "discord"].forEach((platform) => {
+    const btn = document.getElementById(`fav-${platform}`);
+    if (btn) {
+      const pressed = favorites.has(platform);
+      btn.setAttribute("aria-pressed", String(pressed));
+      btn.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        toggleFavorite(platform);
+      });
+    }
+  });
+
+  window.addEventListener("online", updateConnectionStatus);
+  window.addEventListener("offline", updateConnectionStatus);
+
   initializeAboutToggle();
   initializeCardStack();
   initializeNavigation();
   updateCountdown();
   setInterval(updateCountdown, 1000);
   registerServiceWorker();
+
+  loadFavorites();
+  loadClipsSeen();
+  loadVisitCount();
+  renderVisitCount();
+  updateConnectionStatus();
   loadTwitchClips();
 }
 
@@ -559,12 +708,14 @@ async function loadTwitchClips() {
       const createdAt = clip.created_at ? new Date(clip.created_at).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" }) : "";
       const duration = clip.duration ? `${Math.floor(clip.duration / 60)}:${String(clip.duration % 60).padStart(2, "0")}` : "";
       const views = clip.view_count ? `· ${clip.view_count} vistas` : "";
+      const isSeen = isClipSeen(clip.id);
       li.innerHTML = `
-        <a class="clip-card" href="${clip.url}" target="_blank" rel="noopener noreferrer" aria-label="Clip de Twitch: ${escapeHtml(clip.title)}">
+        <a class="clip-card" href="${clip.url}" target="_blank" rel="noopener noreferrer" aria-label="Clip de Twitch: ${escapeHtml(clip.title)}" data-clip-id="${escapeHtml(clip.id)}">
           <span class="clip-thumb" aria-hidden="true">
             <img src="${escapeHtml(thumbUrl)}" alt="${escapeHtml(clip.title)}" loading="lazy" decoding="async" draggable="false">
             <span class="clip-badge clip-badge-twitch">Twitch</span>
             <span class="clip-external" aria-label="Se abre en Twitch (nueva pestaña)">↗</span>
+            ${isSeen ? '<span class="clip-seen">Visto</span>' : ""}
           </span>
           <span class="clip-info">
             <span class="clip-title">${escapeHtml(clip.title)}</span>
@@ -573,6 +724,11 @@ async function loadTwitchClips() {
           <morph-icon class="clip-arrow" icon="M7 17 17 7M7 7h10v10" size="18" label=""></morph-icon>
         </a>
       `;
+      li.querySelector("a").addEventListener("click", () => {
+        markClipSeen(clip.id);
+        const seenBadge = li.querySelector(".clip-seen");
+        if (seenBadge) seenBadge.hidden = false;
+      });
       grid.appendChild(li);
     });
     note.textContent = `Últimos ${clips.length} clips de vaan.afk en Twitch.`;
