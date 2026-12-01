@@ -1,4 +1,5 @@
-const CACHE_NAME = "vaan-afk-shell-v2";
+const CACHE_NAME = "vaan-afk-shell-v3";
+const RUNTIME_CACHE = "vaan-afk-runtime-v1";
 const SHELL_FILES = [
   "./",
   "./index.html",
@@ -7,6 +8,8 @@ const SHELL_FILES = [
   "./manifest.webmanifest",
   "./assets/favicon.svg",
   "./assets/icon.svg",
+  "./assets/icon-192.png",
+  "./assets/icon-512.png",
   "./assets/raccoon-avatar.svg",
   "./assets/grid.svg",
   "./assets/vaan/vaan%20(1).jpg",
@@ -15,14 +18,25 @@ const SHELL_FILES = [
   "./assets/vaan/vaan%20(4).jpg",
   "./assets/vaan/vaan%20(5).jpg",
 ];
+// Patrones que se_cachean en tiempo de ejecución (stale-while-revalidate)
+const RUNTIME_PATTERNS = [
+  /\/assets\/vaan\//,            // fotos del carrusel
+  /fonts\.googleapis\.com/,      // Google Fonts CSS
+  /fonts\.gstatic\.com/,         // archivos de fuente woff2
+];
 const BASE_URL = new URL("./", self.location.href);
 
-function fetchAndCache(request) {
+function isRuntime(url) {
+  return RUNTIME_PATTERNS.some((pattern) => pattern.test(url));
+}
+
+function fetchAndCache(request, cacheName) {
   return fetch(request).then((response) => {
-    if (!response.ok) return response;
-    return caches.open(CACHE_NAME)
-      .then((cache) => cache.put(request, response.clone()))
-      .then(() => response);
+    if (!response.ok || response.status !== 200) return response;
+    return caches.open(cacheName).then((cache) => {
+      cache.put(request, response.clone());
+      return response;
+    });
   });
 }
 
@@ -37,7 +51,13 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key.startsWith("vaan-afk-shell-") && key !== CACHE_NAME).map((key) => caches.delete(key))))
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key.startsWith("vaan-afk-") && key !== CACHE_NAME && key !== RUNTIME_CACHE)
+            .map((key) => caches.delete(key)),
+        ),
+      )
       .then(() => self.clients.claim()),
   );
 });
@@ -45,17 +65,20 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
-  if (request.method !== "GET" || url.origin !== self.location.origin) return;
 
+  // Solo peticiones GET del mismo origen o fuentes externas
+  if (request.method !== "GET") return;
+  if (url.origin !== self.location.origin && !isRuntime(url)) return;
+
+  // Navegaciones: network-first con fallback a cache (shell)
   if (request.mode === "navigate") {
-    if (self.navigator.onLine === false) {
+    if (!navigator.onLine) {
       event.respondWith(
         caches.match(request).then((cached) => cached || caches.match(new URL("./index.html", BASE_URL))),
       );
       return;
     }
-
-    const refresh = fetchAndCache(request);
+    const refresh = fetchAndCache(request, CACHE_NAME);
     event.waitUntil(refresh.then(() => undefined, (error) => {
       console.warn("No se pudo actualizar la página en caché.", error);
     }));
@@ -69,8 +92,22 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Recursos de tiempo de ejecución: stale-while-revalidate
+  if (isRuntime(url)) {
+    event.respondWith(
+      caches.open(RUNTIME_CACHE).then((cache) => {
+        return cache.match(request).then((cached) => {
+          const fetchPromise = fetchAndCache(request, RUNTIME_CACHE).catch(() => cached);
+          return cached || fetchPromise;
+        });
+      }),
+    );
+    return;
+  }
+
+  // Resto de assets del shell: cache-first
   event.respondWith(
-    caches.match(request).then((cached) => cached || fetchAndCache(request)),
+    caches.match(request).then((cached) => cached || fetchAndCache(request, CACHE_NAME)),
   );
 });
 
