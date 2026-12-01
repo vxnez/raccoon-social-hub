@@ -41,14 +41,24 @@ function writePreference(key, value) {
   }
 }
 
+const THEME_ICONS = {
+  dark: "M20.2 15.1A8.4 8.4 0 0 1 8.9 3.8 8.8 8.8 0 1 0 20.2 15.1Z", // luna (modo oscuro, mostrar sol al pulsar)
+  light: "M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42", // sol (modo claro, mostrar luna al pulsar)
+};
+
 function applyTheme(theme, persist) {
   const selected = theme === "light" ? "light" : "dark";
   document.documentElement.dataset.theme = selected;
   const toggle = document.getElementById("themeToggle");
+  const themeIcon = document.getElementById("themeIcon");
   if (toggle) {
     const lightMode = selected === "light";
     toggle.setAttribute("aria-pressed", String(lightMode));
     toggle.setAttribute("aria-label", lightMode ? "Cambiar a modo oscuro" : "Cambiar a modo claro");
+  }
+  if (themeIcon) {
+    // Mostrar el icono del modo opuesto al actual (el que se activará al pulsar)
+    themeIcon.setAttribute("icon", THEME_ICONS[lightMode ? "dark" : "light"]);
   }
   const themeColor = document.querySelector('meta[name="theme-color"]');
   if (themeColor) themeColor.content = selected === "dark" ? "#141518" : "#f3f4f6";
@@ -510,6 +520,90 @@ function initialize() {
   updateCountdown();
   setInterval(updateCountdown, 1000);
   registerServiceWorker();
+  loadTwitchClips();
+}
+
+async function loadTwitchClips() {
+  const grid = document.getElementById("clipsGrid");
+  const note = document.getElementById("clipsNote");
+  if (!grid || !note) return;
+
+  const CLIP_LIMIT = 5;
+  const TWITCH_LOGIN = "vaanafk";
+  const TWITCH_CLIPS_URL = `https://www.twitch.tv/${TWITCH_LOGIN}/clips?range=all`;
+
+  function setLoading() {
+    grid.innerHTML = `<li style="grid-column: 1 / -1; text-align: center; color: var(--muted); font-size: 13px; padding: 24px 0;">Cargando clips recientes de Twitch…</li>`;
+  }
+
+  function setError(message) {
+    grid.innerHTML = `<li style="grid-column: 1 / -1; text-align: center; color: var(--dim); font-size: 12px; padding: 24px 0;">${message}</li>`;
+    note.textContent = "No se pudieron cargar los clips de Twitch en este momento.";
+  }
+
+  function renderClips(clips) {
+    if (!clips || clips.length === 0) {
+      setError("No hay clips recientes disponibles.");
+      return;
+    }
+    grid.innerHTML = "";
+    clips.slice(0, CLIP_LIMIT).forEach((clip) => {
+      const li = document.createElement("li");
+      const thumbnail = clip.thumbnail_url || "";
+      // Twitch thumbnails son templates: reemplazar {width}x{height}
+      const thumbUrl = thumbnail.replace("{width}", "480").replace("{height}", "270");
+      const createdAt = clip.created_at ? new Date(clip.created_at).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" }) : "";
+      const duration = clip.duration ? `${Math.floor(clip.duration / 60)}:${String(clip.duration % 60).padStart(2, "0")}` : "";
+      const views = clip.view_count ? `· ${clip.view_count} vistas` : "";
+      li.innerHTML = `
+        <a class="clip-card" href="${clip.url}" target="_blank" rel="noopener noreferrer" aria-label="Clip de Twitch: ${escapeHtml(clip.title)}">
+          <span class="clip-thumb" aria-hidden="true">
+            <img src="${escapeHtml(thumbUrl)}" alt="${escapeHtml(clip.title)}" loading="lazy" decoding="async" draggable="false">
+            <span class="clip-badge">Twitch</span>
+          </span>
+          <span class="clip-info">
+            <span class="clip-title">${escapeHtml(clip.title)}</span>
+            <span class="clip-meta">${createdAt} ${views} ${duration ? "· " + duration : ""}</span>
+          </span>
+          <morph-icon class="clip-arrow" icon="M7 17 17 7M7 7h10v10" size="18" label=""></morph-icon>
+        </a>
+      `;
+      grid.appendChild(li);
+    });
+    note.textContent = `Últimos ${clips.length} clips de vaan.afk en Twitch.`;
+  }
+
+  function escapeHtml(text) {
+    const div = document.createElement("div");
+    div.textContent = text ?? "";
+    return div.innerHTML;
+  }
+
+  setLoading();
+
+  try {
+    // Intento 1: API pública de Twitch (requiere Client-ID, puede fallar sin credenciales)
+    const clientId = "kimne78jy33v9b5t1r2c4w6n7z8e3q"; // Client-ID público de ejemplo (Twitch embed)
+    const usersResp = await fetch(`https://api.twitch.tv/helix/users?login=${TWITCH_LOGIN}`, {
+      headers: { "Client-ID": clientId },
+    });
+    if (!usersResp.ok) throw new Error(`No se pudo obtener el canal de Twitch (${usersResp.status})`);
+    const usersData = await usersResp.json();
+    const broadcasterId = usersData.data && usersData.data[0] ? usersData.data[0].id : null;
+    if (!broadcasterId) throw new Error("No se encontró el canal de Twitch.");
+
+    const clipsResp = await fetch(
+      `https://api.twitch.tv/helix/clips?broadcaster_id=${broadcasterId}&first=${CLIP_LIMIT}`,
+      { headers: { "Client-ID": clientId } },
+    );
+    if (!clipsResp.ok) throw new Error(`No se pudieron obtener los clips (${clipsResp.status})`);
+    const clipsData = await clipsResp.json();
+    renderClips(clipsData.data || []);
+  } catch (error) {
+    console.warn("No se pudieron cargar los clips de Twitch vía API.", error);
+    // Intento 2: fallback informativo (sitio estático sin backend no puede sortear CORS de la web de Twitch)
+    setError("Los clips de Twitch no pudieron cargarse (sitio estático sin backend). Visita el canal de Twitch para ver los clips.");
+  }
 }
 
 document.addEventListener("DOMContentLoaded", initialize, { once: true });

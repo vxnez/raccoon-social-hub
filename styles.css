@@ -346,10 +346,6 @@ morph-icon svg {
 }
 .icon-button:active { transform: scale(0.94); }
 
-.theme-sun { display: none; }
-[data-theme="light"] .theme-moon { display: none; }
-[data-theme="light"] .theme-sun { display: block; }
-
 /* ---------- Shell y dashboard ---------- */
 .shell { width: min(100%, 1120px); margin: 26px auto 0; }
 
