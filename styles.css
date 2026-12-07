@@ -26,6 +26,10 @@
   --accent: #E9E6EA;
   --accent-hover: #FFFFFF;
 
+  /* Botones/badges primarios: relleno Mercury con tinta Gravel */
+  --btn-primary-bg: #E9E6EA;
+  --btn-primary-fg: #4A4048;
+
   --live: #E9E6EA;
 
   --font-display: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -71,6 +75,10 @@
   --accent: #4A4048;
   --accent-hover: #1A1419;
 
+  /* Inversión semántica: relleno Gravel con tinta Mercury */
+  --btn-primary-bg: #4A4048;
+  --btn-primary-fg: #E9E6EA;
+
   --live: #4A4048;
 
   --shadow-sm: 0 1px 0 rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.06);
@@ -108,10 +116,23 @@ button:focus-visible, a:focus-visible {
 ::selection { background: var(--accent); color: var(--inverse); }
 
 /* ---------- Utilidad: iconos estilo Lucide (AnimateIcons) ---------- */
+/* Tamaño base acotado: evita que flex/grid estiren los SVG sin dimensiones. */
 .lucide-anim {
   display: inline-block;
+  width: 1.125rem;
+  height: 1.125rem;
+  min-width: 1.125rem;
+  min-height: 1.125rem;
+  flex-shrink: 0;
+  vertical-align: middle;
   transition: transform 140ms var(--ease-out), stroke 200ms var(--ease), stroke-dashoffset 200ms var(--ease);
   transform-origin: center;
+}
+
+/* Red de seguridad: ningún SVG de interfaz puede superar 24px (el anillo se excluye). */
+svg:not(.countdown-ring) {
+  max-width: 24px;
+  max-height: 24px;
 }
 .lucide-anim:is(:hover, :focus-visible) {
   transform: scale(1.1);
@@ -177,13 +198,13 @@ button:focus-visible, a:focus-visible {
   transition: all 200ms ease;
 }
 .live-badge.is-live {
-  color: #fff;
-  background: var(--live);
-  border-color: var(--live);
+  color: var(--btn-primary-fg);
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-bg);
   box-shadow: 0 0 16px rgba(74, 64, 72, 0.35);
   animation: livePulse 2s ease-in-out infinite;
 }
-.live-badge.is-live .status-dot { background: #fff; }
+.live-badge.is-live .status-dot { background: var(--btn-primary-fg); }
 .connection-badge.is-offline {
   color: var(--muted);
   background: rgba(74, 64, 72, 0.12);
@@ -222,12 +243,32 @@ button:focus-visible, a:focus-visible {
 .icon-button svg, .quiet-button svg, .dock-link svg, .social-icon svg, .copy-button svg, .toggle-icon svg {
   width: 20px;
   height: 20px;
+  flex-shrink: 0;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.75;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* Botones/badges primarios: relleno claro = tinta Gravel (y viceversa). */
+.btn svg,
+.social-card svg,
+.dock-link svg,
+.icon-button svg {
+  flex-shrink: 0;
+}
+.btn-primary,
+.twitch-btn {
+  color: var(--btn-primary-fg);
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-bg);
+}
+.btn-primary svg,
+.twitch-btn svg {
+  color: inherit;
+  stroke: currentColor;
+}
+
 .theme-sun { display: none; }
 [data-theme="light"] .theme-moon { display: none; }
 [data-theme="light"] .theme-sun { display: block; }
@@ -303,11 +344,19 @@ button:focus-visible, a:focus-visible {
   color: var(--text);
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface-raised);
   padding: 0 16px;
   transition: all 200ms ease;
+}
+.hero-link svg {
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  min-height: 18px;
+  flex: 0 0 18px;
 }
 .hero-link:hover {
   border-color: var(--border-strong);
@@ -328,9 +377,12 @@ button:focus-visible, a:focus-visible {
 .countdown-card::before {
   content: "";
   position: absolute;
-  top: 0; left: 0; right: 0; height: 3px;
+  inset: 0 0 auto 0;
+  height: 3px;
+  border-radius: var(--radius-large) var(--radius-large) 0 0;
   background: var(--accent);
   opacity: 0.6;
+  pointer-events: none;
 }
 .countdown-header { margin-bottom: 20px; }
 .countdown-header .eyebrow {
@@ -429,13 +481,26 @@ button:focus-visible, a:focus-visible {
   font-weight: 700;
   transition: all 200ms ease;
 }
-.stream-link svg { width: 20px; height: 20px; fill: currentColor; }
+.stream-link svg {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  flex: 0 0 20px;
+  fill: currentColor;
+  stroke: currentColor;
+}
 .stream-link-twitch {
-  color: #fff;
-  background: var(--text);
-  border-color: var(--text);
+  color: var(--btn-primary-fg);
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-bg);
+}
+.stream-link-twitch svg {
+  color: inherit;
+  stroke: currentColor;
 }
 .stream-link-twitch:hover {
+  color: var(--btn-primary-fg);
   background: var(--accent-hover);
   border-color: var(--accent-hover);
   transform: translateY(-2px);
@@ -474,7 +539,13 @@ button:focus-visible, a:focus-visible {
   font-weight: 600;
   transition: all 140ms ease;
 }
-.quiet-button svg { width: 17px; height: 17px; }
+.quiet-button svg {
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  min-height: 18px;
+  flex: 0 0 18px;
+}
 .quiet-button:hover {
   color: var(--text);
   border-color: var(--border-strong);
@@ -710,19 +781,28 @@ button:focus-visible, a:focus-visible {
   position: absolute;
   top: 12px;
   right: 12px;
-}
-.social-arrow svg {
   width: 16px;
   height: 16px;
+  min-width: 16px;
+  min-height: 16px;
+  flex: 0 0 16px;
   color: var(--dim);
   opacity: 0;
-  transition: opacity 200ms ease;
+  transition: opacity 200ms ease, transform 140ms var(--ease-out);
 }
-.social-card:hover .social-arrow svg,
-.social-card:focus-within .social-arrow svg { opacity: 1; }
+.social-card:hover .social-arrow,
+.social-card:focus-within .social-arrow { opacity: 1; }
+.social-card .favorite-button svg {
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  min-height: 16px;
+  flex: 0 0 16px;
+}
 
 /* ---------- Discord Card ---------- */
 .discord-card {
+  position: relative;
   display: flex;
   min-height: 120px;
   overflow: hidden;
@@ -731,6 +811,7 @@ button:focus-visible, a:focus-visible {
   background: var(--surface-raised);
 }
 .discord-link {
+  position: relative;
   display: flex;
   min-width: 0;
   flex: 1 1 auto;
@@ -749,9 +830,9 @@ button:focus-visible, a:focus-visible {
 .discord-link .social-icon svg { fill: currentColor; }
 .discord-link .social-title, .discord-link .social-sub { color: var(--text); }
 .discord-link .social-copy { padding-right: 8px; }
-.discord-link .social-arrow svg { color: var(--dim); }
-.discord-link:hover .social-arrow svg,
-.discord-link:focus-within .social-arrow svg { opacity: 1; }
+.discord-link .social-arrow { color: var(--dim); }
+.discord-link:hover .social-arrow,
+.discord-link:focus-within .social-arrow { opacity: 1; }
 
 /* ---------- Favorite Button ---------- */
 .favorite-button {
@@ -768,6 +849,11 @@ button:focus-visible, a:focus-visible {
   transition: all 150ms ease;
 }
 .favorite-button svg, .favorite-button .lucide-anim {
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  min-height: 16px;
+  flex: 0 0 16px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.75;
@@ -818,9 +904,9 @@ button:focus-visible, a:focus-visible {
   cursor: pointer;
 }
 .copy-button:hover { background: rgba(0,0,0,0.16); }
-.copy-button .check-icon svg { display: none; }
-.copy-button.is-copied .copy-icon svg { display: none; }
-.copy-button.is-copied .check-icon svg { display: block; }
+.copy-button .check-icon { display: none; }
+.copy-button.is-copied .copy-icon { display: none; }
+.copy-button.is-copied .check-icon { display: block; }
 
 /* ---------- Skeleton loaders (plano, sin gradientes) ---------- */
 .skeleton {
@@ -933,16 +1019,16 @@ button:focus-visible, a:focus-visible {
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--inverse);
-  background: var(--text);
+  color: var(--btn-primary-fg);
+  background: var(--btn-primary-bg);
 }
-.clip-badge-twitch { background: var(--text); }
+.clip-badge-twitch { background: var(--btn-primary-bg); }
 .clip-badge::before {
   content: "";
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--inverse);
+  background: var(--btn-primary-fg);
   animation: clipPulse 2s ease-in-out infinite;
 }
 .clip-external {
@@ -961,8 +1047,8 @@ button:focus-visible, a:focus-visible {
   bottom: 8px;
   right: 8px;
   font-size: 9px;
-  color: var(--inverse);
-  background: var(--text);
+  color: var(--btn-primary-fg);
+  background: var(--btn-primary-bg);
   padding: 2px 6px;
   border-radius: 6px;
 }
@@ -1057,10 +1143,17 @@ button:focus-visible, a:focus-visible {
   flex: 0 0 46px;
   place-items: center;
   border-radius: 12px;
-  color: #fff;
-  background: var(--text);
+  color: var(--btn-primary-fg);
+  background: var(--btn-primary-bg);
 }
-.clips-cta-icon svg { width: 22px; height: 22px; }
+.clips-cta-icon svg {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  flex: 0 0 22px;
+  stroke: currentColor;
+}
 .clips-cta-copy { display: grid; min-width: 0; gap: 2px; }
 .clips-cta-copy strong { color: var(--text); font: 700 14px/1.35 var(--font-display); }
 .clips-cta-copy small { color: var(--muted); font-size: 11px; }
