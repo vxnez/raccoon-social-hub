@@ -15,7 +15,9 @@ const STORAGE_THEME = "vaan.theme";
 const STORAGE_REMINDER = "vaan.streamReminder";
 const STORAGE_FAVORITES = "vaan.favorites";
 const STORAGE_CLIPS_SEEN = "vaan.clipsSeen";
+const STORAGE_CLIPS_CACHE = "vaan.clips.cache";
 const STORAGE_VISIT_COUNT = "vaan.visitCount";
+const CLIPS_CACHE_TTL = 30 * 60 * 1000;
 const RING_CIRCUMFERENCE = 2 * Math.PI * 70;
 
 const toast = document.getElementById("toast");
@@ -442,6 +444,37 @@ async function loadTwitchClips() {
     return div.innerHTML;
   }
 
+  function isValidClip(clip) {
+    return Boolean(
+      clip
+      && typeof clip.id === "string" && clip.id
+      && typeof clip.slug === "string" && clip.slug
+      && typeof clip.title === "string",
+    );
+  }
+
+  function readClipsCache() {
+    try {
+      const raw = localStorage.getItem(STORAGE_CLIPS_CACHE);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.clips) || typeof parsed.savedAt !== "number") return null;
+      if (Date.now() - parsed.savedAt > CLIPS_CACHE_TTL) return null;
+      const clips = parsed.clips.filter(isValidClip);
+      return clips.length > 0 ? clips : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function saveClipsCache(clips) {
+    try {
+      localStorage.setItem(STORAGE_CLIPS_CACHE, JSON.stringify({ savedAt: Date.now(), clips }));
+    } catch (error) {
+      /* almacenamiento lleno o bloqueado: el respaldo es opcional */
+    }
+  }
+
   function setLoading() {
     grid.innerHTML = `<li class="clips-loading">Cargando clips recientes de Twitch…</li>`;
   }
@@ -474,14 +507,11 @@ async function loadTwitchClips() {
     thumb.appendChild(badge);
   }
 
-  function renderClips(clips) {
-    if (!clips || clips.length === 0) {
-      renderFallback("Aún no hay clips publicados", "Cuando el canal publique clips aparecerán aquí. Mientras tanto, visita el canal de Twitch.");
-      return;
-    }
+  function renderClips(clips, options = {}) {
+    const valid = (clips || []).filter(isValidClip).slice(0, CLIP_LIMIT);
+    if (valid.length === 0) return false;
     grid.innerHTML = "";
-    clips.slice(0, CLIP_LIMIT).forEach((clip) => {
-      if (!clip || !clip.id) return;
+    valid.forEach((clip) => {
       const li = document.createElement("li");
       const clipUrl = `https://www.twitch.tv/${TWITCH_LOGIN}/clip/${encodeURIComponent(clip.slug)}`;
       const createdAt = clip.createdAt
@@ -511,9 +541,25 @@ async function loadTwitchClips() {
       li.querySelector("a").addEventListener("click", () => markSeen(li, clip.id));
       grid.appendChild(li);
     });
-    note.textContent = clips.length === 1
+
+    if (valid.length === 1) {
+      const hint = document.createElement("li");
+      hint.className = "clips-more";
+      hint.innerHTML = `
+        <span class="clips-more-icon" aria-hidden="true">+</span>
+        <span class="clips-more-copy">
+          <strong>Más clips próximamente</strong>
+          <small>Los nuevos momentos aparecerán aquí en cuanto se publiquen en Twitch.</small>
+        </span>
+      `;
+      grid.appendChild(hint);
+    }
+
+    const baseNote = valid.length === 1
       ? "El clip más reciente de vaan.afk en Twitch."
-      : `Los últimos ${clips.length} clips de vaan.afk en Twitch.`;
+      : `Los últimos ${valid.length} clips de vaan.afk en Twitch.`;
+    note.textContent = options.fromCache ? `${baseNote} Mostrando una copia guardada.` : baseNote;
+    return true;
   }
 
   setLoading();
@@ -532,16 +578,39 @@ async function loadTwitchClips() {
       signal: controller.signal,
     });
     if (!response.ok) throw new Error(`Twitch respondió ${response.status}`);
-    const payload = await response.json();
-    if (payload.errors && payload.errors.length > 0) throw new Error(payload.errors[0].message);
-    const edges = payload.data && payload.data.user && payload.data.user.clips
+
+    let payload;
+    try {
+      payload = await response.json();
+    } catch (parseError) {
+      throw new Error("Twitch devolvió una respuesta JSON inválida.");
+    }
+
+    if (payload && Array.isArray(payload.errors) && payload.errors.length > 0) {
+      throw new Error((payload.errors[0] && payload.errors[0].message) || "Twitch devolvió un error GraphQL.");
+    }
+    const edges = payload && payload.data && payload.data.user && payload.data.user.clips
       ? payload.data.user.clips.edges
       : null;
     if (!Array.isArray(edges)) throw new Error("La respuesta de Twitch no contiene clips.");
-    renderClips(edges.map((edge) => edge && edge.node).filter(Boolean));
+
+    const clips = edges.map((edge) => edge && edge.node).filter(isValidClip).slice(0, CLIP_LIMIT);
+    if (clips.length === 0) throw new Error("Twitch devolvió una lista de clips vacía.");
+
+    saveClipsCache(clips);
+    renderClips(clips);
   } catch (error) {
-    console.warn("No se pudieron cargar los clips de Twitch.", error);
-    renderFallback("No pudimos cargar los clips aquí", "Twitch no respondió a tiempo. Puedes verlos directamente en el canal.");
+    const aborted = error && error.name === "AbortError";
+    const reason = aborted ? "Twitch no respondió a tiempo" : "No se pudo consultar Twitch";
+    console.info(`${reason}; se usa el respaldo disponible.`, error);
+
+    const cached = readClipsCache();
+    if (cached && renderClips(cached, { fromCache: true })) return;
+
+    renderFallback(
+      aborted ? "Twitch no respondió a tiempo" : "No pudimos cargar los clips aquí",
+      "Puedes ver los clips directamente en el canal de Twitch.",
+    );
   } finally {
     clearTimeout(timeoutId);
   }

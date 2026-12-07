@@ -33,7 +33,10 @@
     try {
       const storedTheme = localStorage.getItem("vaan.theme");
       const prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
-      document.documentElement.dataset.theme = storedTheme === "light" || (!storedTheme && prefersLight) ? "light" : "dark";
+      const theme = storedTheme === "light" || (!storedTheme && prefersLight) ? "light" : "dark";
+      document.documentElement.dataset.theme = theme;
+      const themeColor = document.querySelector('meta[name="theme-color"]');
+      if (themeColor) themeColor.content = theme === "light" ? "#f7f8fa" : "#0a0a0f";
     } catch (error) {}
   </script>
   <link rel="stylesheet" href="styles.css">
