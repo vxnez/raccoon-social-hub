@@ -91,7 +91,7 @@
   --text: #1a1b20;
   --text-strong: #0f1014;
   --muted: #555963;
-  --dim: #777c86;
+  --dim: #5f646e;
   --inverse: #ffffff;
 
   --neon: #00b391;
@@ -117,6 +117,12 @@
   --instagram: #d62e6a;
   --discord: #5865f2;
   --live: #c83c48;
+}
+
+/* Eyebrows con acento: oscurecidos en modo claro para cumplir WCAG AA (>= 4.5:1) */
+[data-theme="light"] .hero-eyebrow,
+[data-theme="light"] .countdown-header .eyebrow {
+  color: #007a63;
 }
 
 /* ---------- Base ---------- */
@@ -1266,6 +1272,10 @@ morph-icon svg {
 
 /* ---------- Responsive ---------- */
 @media (min-width: 1024px) { .shell { margin-top: 40px; } }
+@media (max-width: 768px) {
+  /* Evita jank de fondo fijo en iOS Safari */
+  body { background-attachment: scroll; }
+}
 @media (max-width: 1024px) {
   .social-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

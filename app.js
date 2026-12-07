@@ -495,7 +495,7 @@ async function loadTwitchClips() {
       const meta = [createdAt, views, duration].filter(Boolean).join(" · ");
       const isSeen = isClipSeen(clip.id);
       li.innerHTML = `
-        <a class="clip-card" href="${clipUrl}" target="_blank" rel="noopener noreferrer" aria-label="Clip de Twitch: ${escapeHtml(clip.title)}. Se abre en una pestaña nueva." data-clip-id="${escapeHtml(clip.id)}">
+        <a class="clip-card" href="${clipUrl}" target="_blank" rel="noopener noreferrer" data-clip-id="${escapeHtml(clip.id)}">
           <span class="clip-thumb">
             <img src="${escapeHtml(clip.thumbnailURL || "")}" alt="Miniatura del clip: ${escapeHtml(clip.title)}" width="640" height="360" loading="lazy" decoding="async" draggable="false">
             <span class="clip-badge clip-badge-twitch">Twitch</span>
