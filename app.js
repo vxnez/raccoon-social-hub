@@ -165,8 +165,8 @@ function resetAllPreferences() {
 /* ---------- Tema ---------- */
 
 const THEME_ICONS = {
-  dark: "M20.2 15.1A8.4 8.4 0 0 1 8.9 3.8 8.8 8.8 0 1 0 20.2 15.1Z",
-  light: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42",
+  dark: `<svg class="lucide-anim theme-icon-svg" viewBox="0 0 24 24" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="currentColor"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79"/></svg>`,
+  light: `<svg class="lucide-anim theme-icon-svg" viewBox="0 0 24 24" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>`,
 };
 
 function applyTheme(theme, persist) {
@@ -180,12 +180,10 @@ function applyTheme(theme, persist) {
     toggle.setAttribute("aria-label", lightMode ? "Cambiar a modo oscuro" : "Cambiar a modo claro");
   }
   if (themeIcon) {
-    const nextIcon = THEME_ICONS[lightMode ? "dark" : "light"];
-    themeIcon.setAttribute("icon", nextIcon);
-    if (typeof themeIcon.morphTo === "function") themeIcon.morphTo(nextIcon);
+    themeIcon.innerHTML = THEME_ICONS[lightMode ? "dark" : "light"];
   }
   const themeColor = document.querySelector('meta[name="theme-color"]');
-  if (themeColor) themeColor.content = selected === "dark" ? "#0a0a0f" : "#f7f8fa";
+  if (themeColor) themeColor.content = selected === "dark" ? "#4A4048" : "#E9E6EA";
   if (persist) writePreference(STORAGE_THEME, selected);
 }
 
@@ -476,7 +474,11 @@ async function loadTwitchClips() {
   }
 
   function setLoading() {
-    grid.innerHTML = `<li class="clips-loading">Cargando clips recientes de Twitch…</li>`;
+    grid.innerHTML = `
+      <li class="skeleton" aria-label="Cargando clip…"><div class="skeleton-thumb"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></li>
+      <li class="skeleton" aria-label="Cargando clip…"><div class="skeleton-thumb"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></li>
+      <li class="skeleton" aria-label="Cargando clip…"><div class="skeleton-thumb"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></li>
+    `;
   }
 
   function renderFallback(title, message) {
@@ -618,6 +620,12 @@ async function loadTwitchClips() {
 
 /* ---------- Fondo animado (canvas) ---------- */
 
+function getThemeColors() {
+  const root = document.documentElement;
+  const get = (name) => getComputedStyle(root).getPropertyValue(name).trim() || "#E9E6EA";
+  return { text: get("--text"), accent: get("--accent") };
+}
+
 function initBgCanvas() {
   const canvas = document.getElementById("bgCanvas");
   if (!canvas) return;
@@ -652,9 +660,10 @@ function initBgCanvas() {
       if (this.y < 0 || this.y > height) this.vy *= -1;
     }
     draw() {
+      const { text } = getThemeColors();
       ctx.beginPath();
       ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-      ctx.fillStyle = `hsla(${this.hue}, 100%, 60%, ${this.alpha})`;
+      ctx.fillStyle = text;
       ctx.fill();
     }
   }
@@ -682,12 +691,15 @@ function initBgCanvas() {
         const dy = particles[i].y - particles[j].y;
         const distance = Math.sqrt(dx * dx + dy * dy);
         if (distance < 120) {
+          const { text } = getThemeColors();
           ctx.beginPath();
           ctx.moveTo(particles[i].x, particles[i].y);
           ctx.lineTo(particles[j].x, particles[j].y);
-          ctx.strokeStyle = `rgba(0, 255, 200, ${0.05 * (1 - distance / 120)})`;
+          ctx.globalAlpha = 0.05 * (1 - distance / 120);
+          ctx.strokeStyle = text;
           ctx.lineWidth = 1;
           ctx.stroke();
+          ctx.globalAlpha = 1;
         }
       }
     }
