@@ -1,5 +1,5 @@
-const CACHE_NAME = "vaan-afk-shell-v5";
-const RUNTIME_CACHE = "vaan-afk-runtime-v2";
+const CACHE_NAME = "vaan-afk-shell-v6";
+const RUNTIME_CACHE = "vaan-afk-runtime-v3";
 const SHELL_FILES = [
   "./",
   "./index.html",
