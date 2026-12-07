@@ -1,5 +1,5 @@
-const CACHE_NAME = "vaan-afk-shell-v3";
-const RUNTIME_CACHE = "vaan-afk-runtime-v1";
+const CACHE_NAME = "vaan-afk-shell-v4";
+const RUNTIME_CACHE = "vaan-afk-runtime-v2";
 const SHELL_FILES = [
   "./",
   "./index.html",
@@ -10,8 +10,6 @@ const SHELL_FILES = [
   "./assets/icon.svg",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
-  "./assets/raccoon-avatar.svg",
-  "./assets/grid.svg",
   "./assets/vaan/vaan%20(1).jpg",
   "./assets/vaan/vaan%20(2).jpg",
   "./assets/vaan/vaan%20(3).jpg",
