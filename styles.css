@@ -21,7 +21,7 @@
   --text: #f2f1ed;
   --text-strong: #ffffff;
   --muted: #8a8aa0;
-  --dim: #5a5a70;
+  --dim: #82829a;
   --inverse: #0a0a0f;
 
   /* Neón principal: ciana vibrante */
@@ -1024,7 +1024,7 @@ morph-icon svg {
   bottom: 8px;
   right: 8px;
   font-size: 9px;
-  color: #fff;
+  color: #0a0a0f;
   background: var(--neon);
   padding: 2px 6px;
   border-radius: 6px;
@@ -1207,6 +1207,7 @@ morph-icon svg {
   color: var(--dim);
   font: 10px var(--font-mono);
 }
+.dock-link kbd::before { content: attr(data-key); }
 .dock-link:hover, .dock-link.is-active {
   color: var(--text);
   background: var(--surface-raised);
