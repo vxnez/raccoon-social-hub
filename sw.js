@@ -1,5 +1,5 @@
-const CACHE_NAME = "vaan-afk-shell-v7";
-const RUNTIME_CACHE = "vaan-afk-runtime-v3";
+const CACHE_NAME = "vaan-afk-shell-v9";
+const RUNTIME_CACHE = "vaan-afk-runtime-v4";
 const SHELL_FILES = [
   "./",
   "./index.html",
@@ -16,7 +16,7 @@ const SHELL_FILES = [
   "./assets/vaan/vaan%20(4).jpg",
   "./assets/vaan/vaan%20(5).jpg",
 ];
-// Patrones que se_cachean en tiempo de ejecución (stale-while-revalidate)
+// Patrones que se cachean en tiempo de ejecución (stale-while-revalidate)
 const RUNTIME_PATTERNS = [
   /\/assets\/vaan\//,            // fotos del carrusel
   /fonts\.googleapis\.com/,      // Google Fonts CSS

@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="es" data-theme="dark">
+<html lang="es" data-theme="gravel">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0a0a0f">
+  <meta name="theme-color" content="#4A4048">
   <meta name="description" content="vaan.afk — Directos, comunidad y redes de vaan.afk. Comienza en TikTok y Twitch a las 21:00, hora de México.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="vaan.afk — Directo, comunidad y redes">
@@ -30,14 +30,30 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
   <script>
-    try {
-      const storedTheme = localStorage.getItem("vaan.theme");
-      const prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
-      const theme = storedTheme === "light" || (!storedTheme && prefersLight) ? "light" : "dark";
-      document.documentElement.dataset.theme = theme;
-      const themeColor = document.querySelector('meta[name="theme-color"]');
-      if (themeColor) themeColor.content = theme === "light" ? "#E9E6EA" : "#4A4048";
-    } catch (error) {}
+    // Anti-FOUC: aplicar tema antes del primer paint
+    (function() {
+      try {
+        var stored = localStorage.getItem("vaan.theme");
+        var prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+        // Mapear legacy dark/light a gravel/mercury
+        var theme = stored || (prefersLight ? "mercury" : "gravel");
+        document.documentElement.dataset.theme = theme;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) {
+          var bgColors = {
+            gravel: "#4A4048",
+            mercury: "#E9E6EA",
+            "midnight-moss": "#04130E",
+            rangitoto: "#353926",
+            "athens-gray": "#E8EBED",
+            toledo: "#460A28",
+            jagger: "#3A1861",
+            "bonjour-toledo": "#E5E3E8"
+          };
+          meta.content = bgColors[theme] || "#4A4048";
+        }
+      } catch (e) {}
+    })();
   </script>
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
@@ -56,14 +72,60 @@
         </span>
       </a>
       <div class="top-actions">
-        <span class="live-badge" id="liveBadge" role="status" aria-live="polite"><span class="status-dot"></span><span id="liveBadgeText">Fuera de directo</span></span>
-        <span class="live-badge connection-badge" id="connectionBadge" role="status" aria-live="polite"><span class="status-dot"></span><span id="connectionBadgeText">En línea</span></span>
+        <div class="status-badges" role="group" aria-label="Estado del directo y conexión">
+          <span class="live-badge" id="liveBadge" role="status" aria-live="polite"><span class="status-dot"></span><span id="liveBadgeText">Fuera de directo</span></span>
+          <span class="live-badge connection-badge" id="connectionBadge" role="status" aria-live="polite"><span class="status-dot"></span><span id="connectionBadgeText">En línea</span></span>
+        </div>
         <button class="icon-button" id="shareButton" type="button" aria-label="Compartir perfil" title="Compartir perfil">
           <svg class="lucide-anim" width="18" height="18" viewBox="0 0 24 24" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 16V4M12 4l-4.5 4.5M12 4l4.5 4.5"/></svg>
         </button>
-        <button class="icon-button" id="themeToggle" type="button" aria-label="Cambiar a modo claro" aria-pressed="false" title="Cambiar tema (T)">
-          <svg id="themeIcon" class="lucide-anim theme-icon" width="20" height="20" viewBox="0 0 24 24" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
-        </button>
+        <div class="theme-selector">
+          <button class="theme-trigger" id="themeTrigger" type="button" aria-label="Seleccionar tema" aria-expanded="false" aria-haspopup="listbox" aria-controls="themePopover" title="Selector de tema (T)">
+            <svg class="lucide-anim" width="20" height="20" viewBox="0 0 24 24" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+          </button>
+          <div class="theme-popover" id="themePopover" role="listbox" aria-label="Temas disponibles" hidden>
+            <button class="theme-option" role="option" data-theme="gravel" aria-selected="true" style="--theme-bg:#4A4048;--theme-accent:#E9E6EA;">
+              <span class="theme-swatch"></span>
+              <span class="theme-option-name">Gravel</span>
+              <span class="theme-option-hint">Oscuro base</span>
+            </button>
+            <button class="theme-option" role="option" data-theme="mercury" aria-selected="false" style="--theme-bg:#E9E6EA;--theme-accent:#4A4048;">
+              <span class="theme-swatch"></span>
+              <span class="theme-option-name">Mercury</span>
+              <span class="theme-option-hint">Claro base</span>
+            </button>
+            <button class="theme-option" role="option" data-theme="midnight-moss" aria-selected="false" style="--theme-bg:#04130E;--theme-accent:#7E5941;">
+              <span class="theme-swatch"></span>
+              <span class="theme-option-name">Midnight Moss</span>
+              <span class="theme-option-hint">Verde profundo</span>
+            </button>
+            <button class="theme-option" role="option" data-theme="rangitoto" aria-selected="false" style="--theme-bg:#353926;--theme-accent:#8FC142;">
+              <span class="theme-swatch"></span>
+              <span class="theme-option-name">Rangitoto</span>
+              <span class="theme-option-hint">Oliva orgánico</span>
+            </button>
+            <button class="theme-option" role="option" data-theme="athens-gray" aria-selected="false" style="--theme-bg:#E8EBED;--theme-accent:#5A5D60;">
+              <span class="theme-swatch"></span>
+              <span class="theme-option-name">Athens Gray</span>
+              <span class="theme-option-hint">Neutro claro</span>
+            </button>
+            <button class="theme-option" role="option" data-theme="toledo" aria-selected="false" style="--theme-bg:#460A28;--theme-accent:#C83E52;">
+              <span class="theme-swatch"></span>
+              <span class="theme-option-name">Toledo</span>
+              <span class="theme-option-hint">Borgoña</span>
+            </button>
+            <button class="theme-option" role="option" data-theme="jagger" aria-selected="false" style="--theme-bg:#3A1861;--theme-accent:#7A35C7;">
+              <span class="theme-swatch"></span>
+              <span class="theme-option-name">Jagger</span>
+              <span class="theme-option-hint">Índigo</span>
+            </button>
+            <button class="theme-option" role="option" data-theme="bonjour-toledo" aria-selected="false" style="--theme-bg:#E5E3E8;--theme-accent:#450D2D;">
+              <span class="theme-swatch"></span>
+              <span class="theme-option-name">Bon Jour</span>
+              <span class="theme-option-hint">Editorial contraste</span>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </header>

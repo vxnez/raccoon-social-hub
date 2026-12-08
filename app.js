@@ -20,6 +20,18 @@ const STORAGE_VISIT_COUNT = "vaan.visitCount";
 const CLIPS_CACHE_TTL = 30 * 60 * 1000;
 const RING_CIRCUMFERENCE = 2 * Math.PI * 70;
 
+// Temas disponibles con sus metadatos para el selector
+const THEMES = Object.freeze({
+  gravel: { name: "Gravel", hint: "Oscuro base", bg: "#4A4048", accent: "#E9E6EA" },
+  mercury: { name: "Mercury", hint: "Claro base", bg: "#E9E6EA", accent: "#4A4048" },
+  "midnight-moss": { name: "Midnight Moss", hint: "Verde profundo", bg: "#04130E", accent: "#7E5941" },
+  rangitoto: { name: "Rangitoto", hint: "Oliva orgánico", bg: "#353926", accent: "#8FC142" },
+  "athens-gray": { name: "Athens Gray", hint: "Neutro claro", bg: "#E8EBED", accent: "#5A5D60" },
+  toledo: { name: "Toledo", hint: "Borgoña", bg: "#460A28", accent: "#C83E52" },
+  jagger: { name: "Jagger", hint: "Índigo", bg: "#3A1861", accent: "#7A35C7" },
+  "bonjour-toledo": { name: "Bon Jour", hint: "Editorial contraste", bg: "#E5E3E8", accent: "#450D2D" }
+});
+
 const toast = document.getElementById("toast");
 let toastTimer;
 let reminderTimer;
@@ -153,7 +165,7 @@ function resetAllPreferences() {
     clipsSeen = new Set();
     visitCount = 0;
     document.querySelectorAll(".favorite-button").forEach((btn) => btn.setAttribute("aria-pressed", "false"));
-    applyTheme("dark", true);
+    applyTheme("gravel", true);
     renderVisitCount();
     showToast("Preferencias restablecidas.");
   } catch (e) {
@@ -162,35 +174,37 @@ function resetAllPreferences() {
   }
 }
 
-/* ---------- Tema ---------- */
+/* ---------- Tema (8 temas) ---------- */
 
-const THEME_ICONS = {
-  dark: `<svg class="lucide-anim theme-icon-svg" width="18" height="18" viewBox="0 0 24 24" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="currentColor"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79"/></svg>`,
-  light: `<svg class="lucide-anim theme-icon-svg" width="18" height="18" viewBox="0 0 24 24" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>`,
-};
+const THEME_ICON_SVG = `<svg class="lucide-anim" width="20" height="20" viewBox="0 0 24 24" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>`;
 
 function applyTheme(theme, persist) {
-  const selected = theme === "light" ? "light" : "dark";
-  const lightMode = selected === "light";
+  const selected = THEMES[theme] ? theme : "gravel";
   document.documentElement.dataset.theme = selected;
-  const toggle = document.getElementById("themeToggle");
-  const themeIcon = document.getElementById("themeIcon");
-  if (toggle) {
-    toggle.setAttribute("aria-pressed", String(lightMode));
-    toggle.setAttribute("aria-label", lightMode ? "Cambiar a modo oscuro" : "Cambiar a modo claro");
+
+  const trigger = document.getElementById("themeTrigger");
+  if (trigger) {
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.innerHTML = THEME_ICON_SVG;
   }
-  if (themeIcon) {
-    themeIcon.innerHTML = THEME_ICONS[lightMode ? "dark" : "light"];
-  }
+
   const themeColor = document.querySelector('meta[name="theme-color"]');
-  if (themeColor) themeColor.content = selected === "dark" ? "#4A4048" : "#E9E6EA";
+  if (themeColor) themeColor.content = THEMES[selected].bg;
+
+  // Actualizar aria-selected en las opciones del popover
+  document.querySelectorAll(".theme-option").forEach(opt => {
+    const isSel = opt.dataset.theme === selected;
+    opt.setAttribute("aria-selected", String(isSel));
+  });
+
   if (persist) writePreference(STORAGE_THEME, selected);
 }
 
 function initializeTheme() {
   const preference = readPreference(STORAGE_THEME);
   const systemPrefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
-  applyTheme(preference || (systemPrefersLight ? "light" : "dark"), false);
+  const initial = preference || (systemPrefersLight ? "mercury" : "gravel");
+  applyTheme(initial, false);
 }
 
 /* ---------- Portapapeles ---------- */
@@ -618,7 +632,7 @@ async function loadTwitchClips() {
   }
 }
 
-/* ---------- Fondo animado (canvas) ---------- */
+/* ---------- Fondo animado (canvas) — usa --accent ---------- */
 
 function getThemeColors() {
   const root = document.documentElement;
@@ -650,7 +664,6 @@ function initBgCanvas() {
       this.vx = (Math.random() - 0.5) * 0.35;
       this.vy = (Math.random() - 0.5) * 0.35;
       this.size = Math.random() * 1.8 + 0.8;
-      this.hue = Math.random() > 0.5 ? 180 : 280;
       this.alpha = Math.random() * 0.35 + 0.08;
     }
     update() {
@@ -660,11 +673,13 @@ function initBgCanvas() {
       if (this.y < 0 || this.y > height) this.vy *= -1;
     }
     draw() {
-      const { text } = getThemeColors();
+      const { accent } = getThemeColors();
       ctx.beginPath();
       ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-      ctx.fillStyle = text;
+      ctx.fillStyle = accent;
+      ctx.globalAlpha = this.alpha;
       ctx.fill();
+      ctx.globalAlpha = 1;
     }
   }
 
@@ -691,12 +706,12 @@ function initBgCanvas() {
         const dy = particles[i].y - particles[j].y;
         const distance = Math.sqrt(dx * dx + dy * dy);
         if (distance < 120) {
-          const { text } = getThemeColors();
+          const { accent } = getThemeColors();
           ctx.beginPath();
           ctx.moveTo(particles[i].x, particles[i].y);
           ctx.lineTo(particles[j].x, particles[j].y);
           ctx.globalAlpha = 0.05 * (1 - distance / 120);
-          ctx.strokeStyle = text;
+          ctx.strokeStyle = accent;
           ctx.lineWidth = 1;
           ctx.stroke();
           ctx.globalAlpha = 1;
@@ -882,8 +897,95 @@ function initializeNavigation() {
       links[index].click();
     } else if (key === "t") {
       event.preventDefault();
-      document.getElementById("themeToggle").click();
+      document.getElementById("themeTrigger").click();
     }
+  });
+}
+
+/* ---------- Selector de Tema (Popover) ---------- */
+
+function initializeThemeSelector() {
+  const trigger = document.getElementById("themeTrigger");
+  const popover = document.getElementById("themePopover");
+  if (!trigger || !popover) return;
+
+  let isOpen = false;
+
+  function open() {
+    isOpen = true;
+    trigger.setAttribute("aria-expanded", "true");
+    popover.hidden = false;
+    // Focus first option or current
+    const current = popover.querySelector('[aria-selected="true"]') || popover.querySelector(".theme-option");
+    if (current) current.focus();
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("click", onClickOutside);
+  }
+
+  function close() {
+    isOpen = false;
+    trigger.setAttribute("aria-expanded", "false");
+    popover.hidden = true;
+    document.removeEventListener("keydown", onKeyDown);
+    document.removeEventListener("click", onClickOutside);
+    trigger.focus();
+  }
+
+  function toggle() {
+    isOpen ? close() : open();
+  }
+
+  function onKeyDown(event) {
+    if (!isOpen) return;
+    const options = Array.from(popover.querySelectorAll(".theme-option"));
+    const currentIndex = options.findIndex(o => o === document.activeElement);
+    if (event.key === "Escape") {
+      event.preventDefault();
+      close();
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      const next = options[(currentIndex + 1) % options.length];
+      next.focus();
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      const prev = options[(currentIndex - 1 + options.length) % options.length];
+      prev.focus();
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      const next = options[Math.min(currentIndex + 4, options.length - 1)];
+      next.focus();
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      const prev = options[Math.max(currentIndex - 4, 0)];
+      prev.focus();
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      options[0].focus();
+    } else if (event.key === "End") {
+      event.preventDefault();
+      options[options.length - 1].focus();
+    } else if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      if (document.activeElement.classList.contains("theme-option")) {
+        document.activeElement.click();
+      }
+    }
+  }
+
+  function onClickOutside(event) {
+    if (!popover.contains(event.target) && event.target !== trigger) {
+      close();
+    }
+  }
+
+  trigger.addEventListener("click", toggle);
+
+  popover.querySelectorAll(".theme-option").forEach(opt => {
+    opt.addEventListener("click", () => {
+      const theme = opt.dataset.theme;
+      applyTheme(theme, true);
+      close();
+    });
   });
 }
 
@@ -908,10 +1010,7 @@ async function registerServiceWorker() {
 function initialize() {
   initBgCanvas();
   initializeTheme();
-  document.getElementById("themeToggle").addEventListener("click", () => {
-    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    applyTheme(next, true);
-  });
+  initializeThemeSelector();
   document.getElementById("shareButton").addEventListener("click", shareProfile);
   document.getElementById("calendarButton").addEventListener("click", downloadCalendarEvent);
   document.getElementById("reminderButton").addEventListener("click", toggleReminder);
