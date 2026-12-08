@@ -184,8 +184,9 @@ function applyTheme(theme, persist) {
 
   const trigger = document.getElementById("themeTrigger");
   if (trigger) {
-    trigger.setAttribute("aria-expanded", "false");
-    trigger.innerHTML = THEME_ICON_SVG;
+    // Update theme label text without replacing entire innerHTML
+    const label = trigger.querySelector(".theme-label");
+    if (label) label.textContent = THEMES[selected].name;
   }
 
   const themeColor = document.querySelector('meta[name="theme-color"]');
@@ -646,6 +647,9 @@ function initBgCanvas() {
   const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
   if (reduceMotion && reduceMotion.matches) return;
 
+  // Detect low-end devices for battery saving
+  const isLowEnd = navigator.deviceMemory && navigator.deviceMemory < 4;
+
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
@@ -683,6 +687,14 @@ function initBgCanvas() {
     }
   }
 
+  function getParticleCount() {
+    // Low-end devices: max 12 particles
+    // Mobile (<640px): 22 particles (or 12 if low-end)
+    // Desktop: 40 particles (or 12 if low-end)
+    if (isLowEnd) return 12;
+    return width < 640 ? 22 : 40;
+  }
+
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     width = window.innerWidth;
@@ -690,7 +702,7 @@ function initBgCanvas() {
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const count = width < 640 ? 22 : 40;
+    const count = getParticleCount();
     particles = Array.from({ length: count }, () => new Particle());
   }
 
@@ -910,6 +922,8 @@ function initializeThemeSelector() {
   if (!trigger || !popover) return;
 
   let isOpen = false;
+  let committedTheme = document.documentElement.dataset.theme || "gravel";
+  let previewTimeout = null;
 
   function open() {
     isOpen = true;
@@ -929,6 +943,10 @@ function initializeThemeSelector() {
     document.removeEventListener("keydown", onKeyDown);
     document.removeEventListener("click", onClickOutside);
     trigger.focus();
+    // Restore committed theme on close without click
+    if (document.documentElement.dataset.theme !== committedTheme) {
+      applyTheme(committedTheme, false);
+    }
   }
 
   function toggle() {
@@ -978,15 +996,36 @@ function initializeThemeSelector() {
     }
   }
 
+  function previewTheme(theme) {
+    if (theme === committedTheme) return;
+    clearTimeout(previewTimeout);
+    // Apply immediately for visual preview
+    applyTheme(theme, false);
+  }
+
+  function commitTheme(theme) {
+    committedTheme = theme;
+    applyTheme(theme, true);
+    close();
+  }
+
   trigger.addEventListener("click", toggle);
 
   popover.querySelectorAll(".theme-option").forEach(opt => {
-    opt.addEventListener("click", () => {
-      const theme = opt.dataset.theme;
-      applyTheme(theme, true);
-      close();
-    });
+    const theme = opt.dataset.theme;
+    opt.addEventListener("mouseenter", () => previewTheme(theme));
+    opt.addEventListener("focus", () => previewTheme(theme));
+    opt.addEventListener("click", () => commitTheme(theme));
   });
+
+  // Restore committed theme when mouse leaves popover entirely
+  popover.addEventListener("mouseleave", () => {
+    if (isOpen && document.documentElement.dataset.theme !== committedTheme) {
+      previewTimeout = setTimeout(() => applyTheme(committedTheme, false), 120);
+    }
+  });
+
+  popover.addEventListener("mouseenter", () => clearTimeout(previewTimeout));
 }
 
 /* ---------- Service Worker ---------- */
