@@ -194,6 +194,8 @@ button:focus-visible, a:focus-visible {
   vertical-align: middle;
   transition: transform 140ms var(--ease-out), stroke 200ms var(--ease), stroke-dashoffset 200ms var(--ease);
   transform-origin: center;
+  stroke: currentColor;
+  fill: none;
 }
 svg:not(.countdown-ring) {
   max-width: 24px;
@@ -201,6 +203,22 @@ svg:not(.countdown-ring) {
 }
 .lucide-anim:is(:hover, :focus-visible) {
   transform: scale(1.1);
+}
+
+/* ---------- Brand Logos (oficiales, color de marca protegido) ---------- */
+.platform-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  /* No stroke/fill override: preserva los fill oficiales de cada SVG */
+}
+.platform-logo svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 /* ---------- Canvas de fondo (ambiental, usa --accent) ---------- */
@@ -333,7 +351,7 @@ svg:not(.countdown-ring) {
   background: var(--glass-hover);
   transform: translateY(-1px);
 }
-.icon-button svg, .quiet-button svg, .dock-link svg, .social-icon svg, .copy-button svg, .toggle-icon svg {
+.icon-button svg, .quiet-button svg, .dock-link svg, .social-icon svg:not(.platform-logo), .copy-button svg, .toggle-icon svg {
   width: 20px;
   height: 20px;
   flex-shrink: 0;
@@ -961,7 +979,7 @@ svg:not(.countdown-ring) {
 }
 .social-grid li { min-width: 0; }
 
-/* Tarjeta social: grid 4 columnas fijas (icono | textos | fav | flecha) */
+/* Tarjeta social: grid 4 columnas fijas (icono | textos | fav | acción) */
 .social-card {
   position: relative;
   display: grid;
@@ -990,12 +1008,11 @@ svg:not(.countdown-ring) {
   place-items: center;
   border: 1px solid var(--glass-border);
   border-radius: 12px;
-  color: var(--text);
   background: var(--glass-bg);
   backdrop-filter: blur(8px) saturate(140%);
   -webkit-backdrop-filter: blur(8px) saturate(140%);
 }
-.social-icon svg { width: 22px; height: 22px; fill: currentColor; }
+.social-icon .platform-logo { width: 22px; height: 22px; }
 .social-copy { display: grid; min-width: 0; gap: 2px; }
 .social-title {
   overflow: hidden;
@@ -1031,44 +1048,27 @@ svg:not(.countdown-ring) {
   flex: 0 0 16px;
 }
 
-/* ---------- Discord Card (Glassy) ---------- */
-.discord-card {
-  position: relative;
+/* ---------- Copy Button (Discord) ---------- */
+.copy-button {
   display: grid;
-  grid-template-columns: 44px 1fr auto auto;
-  align-items: center;
-  gap: 10px;
-  min-height: 100px;
-  padding: 14px 16px;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-small);
-  background: var(--glass-strong);
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-}
-.discord-link {
-  display: grid;
-  grid-template-columns: 44px 1fr auto;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  text-decoration: none;
-}
-.discord-link .social-icon {
-  width: 42px;
-  height: 42px;
-  border-color: var(--glass-border);
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--glass-border);
   color: var(--text);
   background: var(--glass-bg);
   backdrop-filter: blur(8px) saturate(140%);
   -webkit-backdrop-filter: blur(8px) saturate(140%);
+  cursor: pointer;
+  border-radius: 0 var(--radius-small) var(--radius-small) 0;
 }
-.discord-link .social-icon svg { fill: currentColor; }
-.discord-link .social-title, .discord-link .social-sub { color: var(--text); }
-.discord-link .social-copy { padding-right: 8px; }
-.discord-link .social-arrow { color: var(--text-muted); }
-.discord-link:hover .social-arrow,
-.discord-link:focus-within .social-arrow { opacity: 1; transform: translateX(2px); }
+.copy-button:hover { background: var(--glass-hover); }
+.copy-button .check-icon { display: none; }
+.copy-button.is-copied .copy-icon { display: none; }
+.copy-button.is-copied .check-icon { display: block; }
 
 /* ---------- Favorite Button ---------- */
 .favorite-button {
@@ -1113,21 +1113,6 @@ svg:not(.countdown-ring) {
   border-color: var(--btn-primary-bg);
   background: var(--btn-primary-bg);
 }
-.favorite-button-discord {
-  color: var(--text);
-  border-color: var(--glass-border);
-  background: var(--glass-bg);
-}
-.favorite-button-discord:hover {
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--text) 50%, transparent);
-}
-.favorite-button-discord[aria-pressed="true"] {
-  color: var(--accent);
-  border-color: var(--accent);
-  background: var(--glass-hover);
-}
-
 /* ---------- Copy Button ---------- */
 .copy-button {
   display: grid;
@@ -1632,7 +1617,6 @@ svg:not(.countdown-ring) {
   .social-grid { grid-template-columns: minmax(0, 1fr); }
   .clips-grid { grid-template-columns: minmax(0, 1fr); }
   .social-card { min-height: 90px; padding: 14px 16px; }
-  .discord-card { min-height: 90px; }
   .theme-popover {
     grid-template-columns: repeat(2, 1fr);
     gap: 12px;
@@ -1645,7 +1629,6 @@ svg:not(.countdown-ring) {
     padding: 10px 8px;
   }
 }
-  .discord-link { padding: 12px; }
   .clip-card { min-height: 140px; }
   .clips-cta { padding: 14px; gap: 10px; }
   .clips-cta-icon { width: 40px; height: 40px; flex-basis: 40px; }
