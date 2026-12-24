@@ -74,9 +74,9 @@ module.exports = async function handler(req, res) {
       code: "missing_credentials",
       platform: "tiktok",
       items: [],
-      missing,
+      missing: [],
       profileUrl: PROFILE,
-      message: "Faltan credenciales de la API oficial de TikTok para listar los videos de la cuenta.",
+      message: "Los TikToks no se pueden leer todavía.",
     });
     return;
   }

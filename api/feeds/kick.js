@@ -31,9 +31,9 @@ module.exports = async function handler(req, res) {
       code: "missing_credentials",
       platform: "kick",
       items: [],
-      missing,
+      missing: [],
       profileUrl: CLIPS_PAGE,
-      message: "Faltan credenciales de la API oficial de Kick. Esa API tampoco publica un listado de clips.",
+      message: "Los clips de Kick no se pueden leer todavía.",
     });
     return;
   }

@@ -22,7 +22,7 @@ Los secretos viven solo en el servidor. Copia `.env.example` y configura las var
 
 La API pública de Kick no incluye un listado de clips. Con las credenciales, el servidor confirma el canal y el sitio muestra el estado vacío con enlace a `https://kick.com/vaanafk/clips`.
 
-Sin esas variables, cada feed muestra un estado vacío y nombra las variables que faltan. No se inventan clips, TikToks ni cifras.
+Sin esas variables, cada feed muestra un estado vacío en español. La lista exacta de variables queda solo en este README y en `.env.example`. No se inventan clips, TikToks ni cifras.
 
 ## Estado en directo y seguidores
 
@@ -36,4 +36,4 @@ Sin esas variables, cada feed muestra un estado vacío y nombra las variables qu
 | Instagram | No hay lectura pública de directo | Graph API con `INSTAGRAM_ACCESS_TOKEN` e `INSTAGRAM_USER_ID` |
 | Discord | No aplica como directo | Invitación pública `with_counts`: miembros y personas en línea |
 
-Si falta un secreto, la red queda en desconocido y el sitio nombra las variables. No se inventa el estado ni el conteo.
+Si falta un secreto, la red queda en desconocido y la página muestra que el directo o los seguidores no se pueden leer todavía. La lista exacta de variables no se publica en la página. No se inventa el estado ni el conteo.

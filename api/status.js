@@ -76,7 +76,7 @@ async function readTwitch() {
   const missing = missingEnv(["TWITCH_CLIENT_ID", "TWITCH_CLIENT_SECRET"]);
   const watchUrl = "https://www.twitch.tv/vaanafk";
   if (missing.length) {
-    return unknown("twitch", watchUrl, missing, "No se puede leer el directo de Twitch sin las credenciales oficiales.");
+    return unknown("twitch", watchUrl, [], "El directo y los seguidores de Twitch no se pueden leer todavía.");
   }
   try {
     const token = await twitchToken();
@@ -118,7 +118,7 @@ async function readKick() {
   const missing = missingEnv(["KICK_CLIENT_ID", "KICK_CLIENT_SECRET"]);
   const watchUrl = "https://kick.com/vaanafk";
   if (missing.length) {
-    return unknown("kick", watchUrl, missing, "No se puede leer el directo de Kick sin las credenciales oficiales.");
+    return unknown("kick", watchUrl, [], "El directo de Kick no se puede leer todavía.");
   }
   try {
     const token = await kickToken();
@@ -175,10 +175,10 @@ async function readTikTok() {
     viewers: null,
     followers,
     followersSource: followers === null ? null : "tiktok-display",
-    missing: [...new Set(missing)],
+    missing: [],
     message: followers === null
-      ? "TikTok no expone el directo en la API oficial de Display. Los seguidores requieren un token con user.info.stats."
-      : "Seguidores leídos con la API oficial de TikTok. El directo no está disponible en esa API.",
+      ? "El directo y los seguidores de TikTok no se pueden leer todavía."
+      : "Seguidores leídos. El directo de TikTok no está disponible.",
   };
 }
 
@@ -189,8 +189,8 @@ async function readInstagram() {
     return unknown(
       "instagram",
       watchUrl,
-      missing,
-      "Instagram no publica seguidores ni directo sin la API de Meta.",
+      [],
+      "Los seguidores y el directo de Instagram no se pueden leer todavía.",
     );
   }
   try {

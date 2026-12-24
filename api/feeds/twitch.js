@@ -58,9 +58,9 @@ module.exports = async function handler(req, res) {
       code: "missing_credentials",
       platform: "twitch",
       items: [],
-      missing,
+      missing: [],
       profileUrl: CLIPS_PAGE,
-      message: "Faltan credenciales de la API oficial de Twitch para cargar los clips.",
+      message: "Los clips de Twitch no se pueden leer todavía.",
     });
     return;
   }

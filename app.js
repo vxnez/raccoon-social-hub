@@ -434,23 +434,19 @@ function renderFeedEmpty(feed, payload) {
   const grid = document.getElementById(feed.grid);
   const note = document.getElementById(feed.note);
   if (!grid || !note) return;
-  const missing = Array.isArray(payload && payload.missing) ? payload.missing : [];
-  const message = (payload && payload.message) || feed.emptyTitle;
+  const unavailable = payload && payload.code === "missing_credentials";
+  const message = unavailable
+    ? `Los momentos de ${feed.label} no se pueden leer todavía.`
+    : ((payload && payload.message) || feed.emptyTitle);
   const profileUrl = (payload && payload.profileUrl) || feed.profileUrl;
-  const missingHtml = missing.length
-    ? `<p>Variables de entorno pendientes:</p>${missing.map((name) => `<code>${escapeHtml(name)}</code>`).join("")}`
-    : "";
   grid.innerHTML = `
     <li class="feed-empty">
       <strong>${escapeHtml(feed.emptyTitle)}</strong>
       <p>${escapeHtml(message)}</p>
-      ${missingHtml}
       <p><a href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener noreferrer">Abrir ${escapeHtml(feed.label)}</a></p>
     </li>
   `;
-  note.textContent = missing.length
-    ? `${feed.label}: faltan secretos del servidor para cargar este feed.`
-    : `${feed.label}: ${message}`;
+  note.textContent = `${feed.label}: ${message}`;
 }
 
 function renderFeedItems(feed, items) {
@@ -498,10 +494,11 @@ async function updateCommunityFeed(key, payload, items) {
     slot.textContent = `Último en ${FEEDS[key].label}: ${items[0].title || FEEDS[key].label}`;
     return;
   }
-  const missing = Array.isArray(payload.missing) ? payload.missing : [];
-  slot.textContent = missing.length
-    ? `Sin momentos aquí. Faltan: ${missing.join(", ")}.`
-    : (payload.message || `Abre ${FEEDS[key].label} para ver lo más reciente.`);
+  if (payload.code === "missing_credentials") {
+    slot.textContent = `Los momentos de ${FEEDS[key].label} no se pueden leer todavía.`;
+    return;
+  }
+  slot.textContent = payload.message || `Abre ${FEEDS[key].label} para ver lo más reciente.`;
 }
 
 async function loadFeed(key) {
@@ -814,12 +811,7 @@ async function loadNetworkStatus() {
       const followStatus = document.querySelector(`[data-follow-status="${key}"]`);
       if (meta) meta.textContent = `${stateLabel(network)} · ${followerLabel(network)}`;
       if (followStatus) followStatus.textContent = `${stateLabel(network)} · ${followerLabel(network)}`;
-      if (extra) {
-        const missing = Array.isArray(network.missing) && network.missing.length
-          ? ` Faltan: ${network.missing.join(", ")}.`
-          : "";
-        extra.textContent = `${network.message || ""}${missing}`.trim();
-      }
+      if (extra) extra.textContent = network.message || "Este dato no se puede leer todavía.";
     });
     const discordMeta = document.getElementById("discordBannerMeta");
     const meetCommunity = document.getElementById("meetCommunityMeta");
