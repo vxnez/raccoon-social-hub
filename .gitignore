@@ -13,5 +13,9 @@ Thumbs.db
 # Dependencias
 node_modules/
 
+# Secretos locales
+.env
+.env.local
+
 # Artefactos de prueba locales
 target/

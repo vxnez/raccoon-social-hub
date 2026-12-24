@@ -2,14 +2,14 @@
   "id": "./",
   "name": "vaan.afk — Comunidad y directos",
   "short_name": "vaan.afk",
-  "description": "Directos, redes y comunidad Vanchos.",
+  "description": "Directos, redes y Comunidad del Machape.",
   "lang": "es-MX",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#4A4048",
-  "theme_color": "#4A4048",
+  "background_color": "#F3F0F2",
+  "theme_color": "#F3F0F2",
   "icons": [
     {
       "src": "assets/icon.svg",

@@ -6,6 +6,7 @@
   "scripts": {
     "copy:morphicons": "node scripts/copy-morphicons.js",
     "postinstall": "npm run copy:morphicons",
+    "dev": "node scripts/dev-server.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {
