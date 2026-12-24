@@ -7,6 +7,7 @@ const LINKS = Object.freeze({
   tiktok: "https://www.tiktok.com/@vaan.afk",
   twitch: "https://www.twitch.tv/vaanafk",
   instagram: "https://www.instagram.com/vaan.afk/",
+  kick: "https://kick.com/vaanafk",
   discord: "https://discord.gg/sa5GYwuwv6",
 });
 
@@ -16,14 +17,13 @@ const STORAGE_REMINDER = "vaan.streamReminder";
 const STORAGE_FAVORITES = "vaan.favorites";
 const STORAGE_CLIPS_SEEN = "vaan.clipsSeen";
 const STORAGE_CLIPS_CACHE = "vaan.clips.cache";
-const STORAGE_VISIT_COUNT = "vaan.visitCount";
 const CLIPS_CACHE_TTL = 30 * 60 * 1000;
 const RING_CIRCUMFERENCE = 2 * Math.PI * 70;
 
 // Temas disponibles con sus metadatos para el selector
 const THEMES = Object.freeze({
-  gravel: { name: "Gravel", hint: "Oscuro base", bg: "#4A4048", accent: "#E9E6EA" },
-  mercury: { name: "Mercury", hint: "Claro base", bg: "#E9E6EA", accent: "#4A4048" },
+  gravel: { name: "Gravel", hint: "Oscuro base", bg: "#3F363C", accent: "#F4F0F2" },
+  mercury: { name: "Mercury", hint: "Claro base", bg: "#F3F0F2", accent: "#3A3238" },
   "midnight-moss": { name: "Midnight Moss", hint: "Verde profundo", bg: "#04130E", accent: "#7E5941" },
   rangitoto: { name: "Rangitoto", hint: "Oliva orgánico", bg: "#353926", accent: "#8FC142" },
   "athens-gray": { name: "Athens Gray", hint: "Neutro claro", bg: "#E8EBED", accent: "#5A5D60" },
@@ -38,7 +38,6 @@ let reminderTimer;
 
 let favorites = new Set();
 let clipsSeen = new Set();
-let visitCount = 0;
 
 /* ---------- Utilidades ---------- */
 
@@ -99,35 +98,6 @@ function saveClipsSeen() {
   catch (e) { console.error("No se pudo guardar el historial de clips.", e); }
 }
 
-function loadVisitCount() {
-  try {
-    const raw = localStorage.getItem(STORAGE_VISIT_COUNT);
-    visitCount = raw ? parseInt(raw, 10) || 0 : 0;
-    visitCount += 1;
-    writePreference(STORAGE_VISIT_COUNT, String(visitCount));
-  } catch (e) {
-    console.error("No se pudo cargar el contador de visitas.", e);
-    visitCount = 1;
-  }
-}
-
-function renderVisitCount() {
-  const el = document.getElementById("visitCountNumber");
-  const container = document.getElementById("visitCount");
-  if (el) el.textContent = String(visitCount);
-  if (container) container.hidden = false;
-}
-
-function updateConnectionStatus() {
-  const badge = document.getElementById("connectionBadge");
-  const badgeText = document.getElementById("connectionBadgeText");
-  if (!badge || !badgeText) return;
-  const online = navigator.onLine;
-  badge.classList.toggle("is-offline", !online);
-  badgeText.textContent = online ? "En línea" : "Sin conexión";
-  badge.setAttribute("aria-label", online ? "Conexión: en línea" : "Conexión: sin conexión");
-}
-
 function toggleFavorite(platform) {
   if (favorites.has(platform)) {
     favorites.delete(platform);
@@ -160,13 +130,11 @@ function resetAllPreferences() {
     localStorage.removeItem(STORAGE_REMINDER);
     localStorage.removeItem(STORAGE_FAVORITES);
     localStorage.removeItem(STORAGE_CLIPS_SEEN);
-    localStorage.removeItem(STORAGE_VISIT_COUNT);
+    localStorage.removeItem("vaan.visitCount");
     favorites = new Set();
     clipsSeen = new Set();
-    visitCount = 0;
     document.querySelectorAll(".favorite-button").forEach((btn) => btn.setAttribute("aria-pressed", "false"));
-    applyTheme("gravel", true);
-    renderVisitCount();
+    applyTheme("mercury", true);
     showToast("Preferencias restablecidas.");
   } catch (e) {
     console.error("No se pudieron restablecer las preferencias.", e);
@@ -179,7 +147,7 @@ function resetAllPreferences() {
 const THEME_ICON_SVG = `<svg class="lucide-anim" width="20" height="20" viewBox="0 0 24 24" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>`;
 
 function applyTheme(theme, persist) {
-  const selected = THEMES[theme] ? theme : "gravel";
+  const selected = THEMES[theme] ? theme : "mercury";
   document.documentElement.dataset.theme = selected;
 
   const trigger = document.getElementById("themeTrigger");
@@ -203,8 +171,7 @@ function applyTheme(theme, persist) {
 
 function initializeTheme() {
   const preference = readPreference(STORAGE_THEME);
-  const systemPrefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
-  const initial = preference || (systemPrefersLight ? "mercury" : "gravel");
+  const initial = preference || "mercury";
   applyTheme(initial, false);
 }
 
@@ -264,17 +231,16 @@ function updateCountdown() {
   if (!panel) return;
   const now = new Date();
   const current = getZonedParts(now, TIME_ZONE);
-  const isLive = current.hour >= 21;
-  panel.classList.toggle("is-live", isLive);
+  const streamHour = current.hour >= 21;
+  panel.classList.toggle("is-live", streamHour);
 
-  const badge = document.getElementById("liveBadge");
-  const badgeText = document.getElementById("liveBadgeText");
   const liveMessage = document.getElementById("countdownLive");
   const time = document.getElementById("countdownTime");
-  if (badge) badge.classList.toggle("is-live", isLive);
-  if (badgeText) badgeText.textContent = isLive ? "En directo" : "Fuera de directo";
-  if (liveMessage) liveMessage.hidden = !isLive;
-  if (time) time.hidden = isLive;
+  if (liveMessage) {
+    liveMessage.hidden = !streamHour;
+    liveMessage.textContent = "Horario del directo · 21:00 MX";
+  }
+  if (time) time.hidden = streamHour;
 
   const target = nextStreamAt(now);
   const remaining = Math.max(0, Math.floor((target.getTime() - now.getTime()) / 1000));
@@ -339,7 +305,7 @@ function downloadCalendarEvent() {
 /* ---------- Compartir ---------- */
 
 async function shareProfile() {
-  const shareData = { title: "vaan.afk", text: "Directos, redes y comunidad Vanchos", url: window.location.href };
+  const shareData = { title: "vaan.afk", text: "Directos, redes y Comunidad del Machape", url: window.location.href };
   if (navigator.share && (!navigator.canShare || navigator.canShare(shareData))) {
     try { await navigator.share(shareData); return; }
     catch (e) {
@@ -421,216 +387,167 @@ async function toggleReminder() {
   showToast("Aviso diario activado para las 21:00 MX.");
 }
 
-/* ---------- Clips de Twitch ---------- */
+/* ---------- Feeds: Twitch, Kick y TikTok ---------- */
 
-async function loadTwitchClips() {
-  const grid = document.getElementById("clipsGrid");
-  const note = document.getElementById("clipsNote");
+const FEEDS = Object.freeze({
+  twitch: {
+    endpoint: "/api/feeds/twitch",
+    grid: "twitchGrid",
+    note: "twitchNote",
+    label: "Twitch",
+    profileUrl: "https://www.twitch.tv/vaanafk/clips?range=all",
+    emptyTitle: "Todavía no hay clips de Twitch para mostrar aquí",
+  },
+  kick: {
+    endpoint: "/api/feeds/kick",
+    grid: "kickGrid",
+    note: "kickNote",
+    label: "Kick",
+    profileUrl: "https://kick.com/vaanafk/clips",
+    emptyTitle: "Los clips de Kick se abren en el canal",
+  },
+  tiktok: {
+    endpoint: "/api/feeds/tiktok",
+    grid: "tiktokGrid",
+    note: "tiktokNote",
+    label: "TikTok",
+    profileUrl: "https://www.tiktok.com/@vaan.afk",
+    emptyTitle: "Todavía no hay TikToks para mostrar aquí",
+  },
+});
+
+function escapeHtml(text) {
+  const div = document.createElement("div");
+  div.textContent = text ?? "";
+  return div.innerHTML;
+}
+
+function setFeedLoading(grid) {
+  grid.innerHTML = `
+    <li class="skeleton" aria-label="Cargando…"><div class="skeleton-thumb"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></li>
+    <li class="skeleton" aria-label="Cargando…"><div class="skeleton-thumb"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></li>
+    <li class="skeleton" aria-label="Cargando…"><div class="skeleton-thumb"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></li>
+  `;
+}
+
+function renderFeedEmpty(feed, payload) {
+  const grid = document.getElementById(feed.grid);
+  const note = document.getElementById(feed.note);
   if (!grid || !note) return;
+  const unavailable = payload && payload.code === "missing_credentials";
+  const message = unavailable
+    ? `Los momentos de ${feed.label} no se pueden leer todavía.`
+    : ((payload && payload.message) || feed.emptyTitle);
+  const profileUrl = (payload && payload.profileUrl) || feed.profileUrl;
+  grid.innerHTML = `
+    <li class="feed-empty">
+      <strong>${escapeHtml(feed.emptyTitle)}</strong>
+      <p>${escapeHtml(message)}</p>
+      <p><a href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener noreferrer">Abrir ${escapeHtml(feed.label)}</a></p>
+    </li>
+  `;
+  note.textContent = `${feed.label}: ${message}`;
+}
 
-  const CLIP_LIMIT = 5;
-  const TWITCH_LOGIN = "vaanafk";
-  const TWITCH_CLIPS_URL = `https://www.twitch.tv/${TWITCH_LOGIN}/clips?range=all`;
-  const TWITCH_CLIENT_ID = "kimne78kx3ncx6brgo4mv6wki5h1ko";
-  const CLIPS_QUERY = `query {
-    user(login: "${TWITCH_LOGIN}") {
-      id
-      clips(first: ${CLIP_LIMIT}) {
-        edges {
-          node {
-            id
-            slug
-            title
-            thumbnailURL(width: 640, height: 360)
-            durationSeconds
-            viewCount
-            createdAt
-          }
-        }
-      }
-    }
-  }`;
-
-  function escapeHtml(text) {
-    const div = document.createElement("div");
-    div.textContent = text ?? "";
-    return div.innerHTML;
-  }
-
-  function isValidClip(clip) {
-    return Boolean(
-      clip
-      && typeof clip.id === "string" && clip.id
-      && typeof clip.slug === "string" && clip.slug
-      && typeof clip.title === "string",
-    );
-  }
-
-  function readClipsCache() {
-    try {
-      const raw = localStorage.getItem(STORAGE_CLIPS_CACHE);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      if (!parsed || !Array.isArray(parsed.clips) || typeof parsed.savedAt !== "number") return null;
-      if (Date.now() - parsed.savedAt > CLIPS_CACHE_TTL) return null;
-      const clips = parsed.clips.filter(isValidClip);
-      return clips.length > 0 ? clips : null;
-    } catch (error) {
-      return null;
-    }
-  }
-
-  function saveClipsCache(clips) {
-    try {
-      localStorage.setItem(STORAGE_CLIPS_CACHE, JSON.stringify({ savedAt: Date.now(), clips }));
-    } catch (error) {
-      /* almacenamiento lleno o bloqueado: el respaldo es opcional */
-    }
-  }
-
-  function setLoading() {
-    grid.innerHTML = `
-      <li class="skeleton" aria-label="Cargando clip…"><div class="skeleton-thumb"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></li>
-      <li class="skeleton" aria-label="Cargando clip…"><div class="skeleton-thumb"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></li>
-      <li class="skeleton" aria-label="Cargando clip…"><div class="skeleton-thumb"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></li>
-    `;
-  }
-
-  function renderFallback(title, message) {
-    grid.innerHTML = `
-      <li class="clips-fallback">
-        <a class="clips-cta" href="${TWITCH_CLIPS_URL}" target="_blank" rel="noopener noreferrer">
-          <span class="clips-cta-icon" aria-hidden="true">
-            <svg class="platform-logo" width="22" height="22" viewBox="0 0 2400 2800"><path fill="#fff" d="m2200 1300-400 400h-400l-350 350v-350H600V200h1600z"/><g fill="#9146ff"><path d="M500 0 0 500v1800h600v500l500-500h400l900-900V0H500zm1700 1300-400 400h-400l-350 350v-350H600V200h1600v1100z"/><path d="M1700 550h200v600h-200zm-550 0h200v600h-200z"/></g></svg>
-          </span>
-          <span class="clips-cta-copy">
-            <strong>${escapeHtml(title)}</strong>
-            <small>${escapeHtml(message)}</small>
-          </span>
-          <span class="clips-cta-arrow" aria-hidden="true">↗</span>
-        </a>
-      </li>
-    `;
-    note.textContent = "Los clips se abren directamente en Twitch.";
-  }
-
-  function markSeen(li, clipId) {
-    markClipSeen(clipId);
-    const thumb = li.querySelector(".clip-thumb");
-    if (!thumb || thumb.querySelector(".clip-seen")) return;
-    const badge = document.createElement("span");
-    badge.className = "clip-seen";
-    badge.textContent = "Visto";
-    thumb.appendChild(badge);
-  }
-
-  function renderClips(clips, options = {}) {
-    const valid = (clips || []).filter(isValidClip).slice(0, CLIP_LIMIT);
-    if (valid.length === 0) return false;
-    grid.innerHTML = "";
-    valid.forEach((clip) => {
-      const li = document.createElement("li");
-      const clipUrl = `https://www.twitch.tv/${TWITCH_LOGIN}/clip/${encodeURIComponent(clip.slug)}`;
-      const createdAt = clip.createdAt
-        ? new Date(clip.createdAt).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })
-        : "";
-      const seconds = Number(clip.durationSeconds) || 0;
-      const duration = seconds > 0 ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "";
-      const views = Number(clip.viewCount) > 0
-        ? `${clip.viewCount} ${Number(clip.viewCount) === 1 ? "vista" : "vistas"}`
-        : "";
-      const meta = [createdAt, views, duration].filter(Boolean).join(" · ");
-      const isSeen = isClipSeen(clip.id);
-      li.innerHTML = `
-        <a class="clip-card" href="${clipUrl}" target="_blank" rel="noopener noreferrer" data-clip-id="${escapeHtml(clip.id)}">
-          <span class="clip-thumb">
-            <img src="${escapeHtml(clip.thumbnailURL || "")}" alt="Miniatura del clip: ${escapeHtml(clip.title)}" width="640" height="360" loading="lazy" decoding="async" draggable="false">
-            <span class="clip-badge clip-badge-twitch">Twitch</span>
-            <span class="clip-external" title="Se abre en Twitch (nueva pestaña)" aria-hidden="true">↗</span>
-            ${isSeen ? '<span class="clip-seen">Visto</span>' : ""}
-          </span>
-          <span class="clip-info">
-            <span class="clip-title">${escapeHtml(clip.title)}</span>
-            <span class="clip-meta">${escapeHtml(meta)}</span>
-          </span>
-        </a>
-      `;
-      li.querySelector("a").addEventListener("click", () => markSeen(li, clip.id));
-      grid.appendChild(li);
-    });
-
-    if (valid.length === 1) {
-      const hint = document.createElement("li");
-      hint.className = "clips-more";
-      hint.innerHTML = `
-        <span class="clips-more-icon" aria-hidden="true">+</span>
-        <span class="clips-more-copy">
-          <strong>Más clips próximamente</strong>
-          <small>Los nuevos momentos aparecerán aquí en cuanto se publiquen en Twitch.</small>
+function renderFeedItems(feed, items) {
+  const grid = document.getElementById(feed.grid);
+  const note = document.getElementById(feed.note);
+  if (!grid || !note) return;
+  grid.innerHTML = "";
+  items.forEach((item) => {
+    const li = document.createElement("li");
+    const createdAt = item.createdAt
+      ? new Date(item.createdAt).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })
+      : "";
+    const seconds = Number(item.durationSeconds) || 0;
+    const duration = seconds > 0 ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "";
+    const views = Number(item.views) > 0
+      ? `${item.views} ${Number(item.views) === 1 ? "vista" : "vistas"}`
+      : "";
+    const meta = [createdAt, views, duration].filter(Boolean).join(" · ");
+    const seen = isClipSeen(`${feed.label}:${item.id}`);
+    li.innerHTML = `
+      <a class="clip-card tilt-card" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">
+        <span class="clip-thumb">
+          <img src="${escapeHtml(item.thumbnail || "")}" alt="" width="640" height="360" loading="lazy" decoding="async" draggable="false">
+          <span class="clip-badge">${escapeHtml(feed.label)}</span>
+          ${seen ? '<span class="clip-seen">Visto</span>' : ""}
         </span>
-      `;
-      grid.appendChild(hint);
-    }
+        <span class="clip-info">
+          <span class="clip-title">${escapeHtml(item.title || feed.label)}</span>
+          <span class="clip-meta">${escapeHtml(meta)}</span>
+        </span>
+      </a>
+    `;
+    li.querySelector("a").addEventListener("click", () => markClipSeen(`${feed.label}:${item.id}`));
+    grid.appendChild(li);
+  });
+  note.textContent = items.length === 1
+    ? `El momento más reciente en ${feed.label}.`
+    : `Los últimos ${items.length} momentos en ${feed.label}.`;
+}
 
-    const baseNote = valid.length === 1
-      ? "El clip más reciente de vaan.afk en Twitch."
-      : `Los últimos ${valid.length} clips de vaan.afk en Twitch.`;
-    note.textContent = options.fromCache ? `${baseNote} Mostrando una copia guardada.` : baseNote;
-    return true;
+async function updateCommunityFeed(key, payload, items) {
+  const slot = document.querySelector(`[data-network-feed="${key}"]`);
+  if (!slot) return;
+  if (payload.ok && items.length) {
+    slot.textContent = `Último en ${FEEDS[key].label}: ${items[0].title || FEEDS[key].label}`;
+    return;
   }
+  if (payload.code === "missing_credentials") {
+    slot.textContent = `Los momentos de ${FEEDS[key].label} no se pueden leer todavía.`;
+    return;
+  }
+  slot.textContent = payload.message || `Abre ${FEEDS[key].label} para ver lo más reciente.`;
+}
 
-  setLoading();
-
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 8000);
-
+async function loadFeed(key) {
+  const feed = FEEDS[key];
+  const grid = document.getElementById(feed.grid);
+  const note = document.getElementById(feed.note);
+  if (!feed || !grid || !note) return;
+  setFeedLoading(grid);
+  note.textContent = `Cargando ${feed.label}…`;
   try {
-    const response = await fetch("https://gql.twitch.tv/gql", {
-      method: "POST",
-      headers: {
-        "Client-ID": TWITCH_CLIENT_ID,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ query: CLIPS_QUERY }),
-      signal: controller.signal,
-    });
-    if (!response.ok) throw new Error(`Twitch respondió ${response.status}`);
-
-    let payload;
-    try {
-      payload = await response.json();
-    } catch (parseError) {
-      throw new Error("Twitch devolvió una respuesta JSON inválida.");
+    const response = await fetch(feed.endpoint, { headers: { Accept: "application/json" } });
+    const payload = await response.json();
+    const items = Array.isArray(payload && payload.items) ? payload.items.filter((item) => item && item.id && item.url) : [];
+    updateCommunityFeed(key, payload || {}, items);
+    if (payload && payload.ok && items.length) {
+      renderFeedItems(feed, items);
+      return;
     }
-
-    if (payload && Array.isArray(payload.errors) && payload.errors.length > 0) {
-      throw new Error((payload.errors[0] && payload.errors[0].message) || "Twitch devolvió un error GraphQL.");
-    }
-    const edges = payload && payload.data && payload.data.user && payload.data.user.clips
-      ? payload.data.user.clips.edges
-      : null;
-    if (!Array.isArray(edges)) throw new Error("La respuesta de Twitch no contiene clips.");
-
-    const clips = edges.map((edge) => edge && edge.node).filter(isValidClip).slice(0, CLIP_LIMIT);
-    if (clips.length === 0) throw new Error("Twitch devolvió una lista de clips vacía.");
-
-    saveClipsCache(clips);
-    renderClips(clips);
+    renderFeedEmpty(feed, payload || {});
   } catch (error) {
-    const aborted = error && error.name === "AbortError";
-    const reason = aborted ? "Twitch no respondió a tiempo" : "No se pudo consultar Twitch";
-    console.info(`${reason}; se usa el respaldo disponible.`, error);
-
-    const cached = readClipsCache();
-    if (cached && renderClips(cached, { fromCache: true })) return;
-
-    renderFallback(
-      aborted ? "Twitch no respondió a tiempo" : "No pudimos cargar los clips aquí",
-      "Puedes ver los clips directamente en el canal de Twitch.",
-    );
-  } finally {
-    clearTimeout(timeoutId);
+    const fallback = {
+      message: "No se pudo consultar este feed. Si abres la página como archivo local, usa el servidor de desarrollo.",
+      profileUrl: feed.profileUrl,
+      missing: [],
+    };
+    updateCommunityFeed(key, fallback, []);
+    renderFeedEmpty(feed, fallback);
   }
+}
+
+function initializeFeedTabs() {
+  const tabs = Array.from(document.querySelectorAll(".feed-tab"));
+  if (!tabs.length) return;
+  function activate(key) {
+    tabs.forEach((tab) => {
+      const active = tab.dataset.feed === key;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-selected", String(active));
+      const panel = document.getElementById(`feed-${tab.dataset.feed}`);
+      if (panel) panel.hidden = !active;
+    });
+  }
+  tabs.forEach((tab) => {
+    tab.addEventListener("click", () => activate(tab.dataset.feed));
+  });
+}
+
+function loadAllFeeds() {
+  Object.keys(FEEDS).forEach((key) => loadFeed(key));
 }
 
 /* ---------- Fondo animado (canvas) — usa --accent ---------- */
@@ -656,7 +573,9 @@ function initBgCanvas() {
   let width = 0;
   let height = 0;
   let particles = [];
+  let orbs = [];
   let resizeTimer;
+  const orbColors = ["#E1306C", "#5865F2", "#9146FF", "#53FC18", "#25F4EE"];
 
   class Particle {
     constructor() {
@@ -665,10 +584,10 @@ function initBgCanvas() {
     reset() {
       this.x = Math.random() * width;
       this.y = Math.random() * height;
-      this.vx = (Math.random() - 0.5) * 0.35;
-      this.vy = (Math.random() - 0.5) * 0.35;
-      this.size = Math.random() * 1.8 + 0.8;
-      this.alpha = Math.random() * 0.35 + 0.08;
+      this.vx = (Math.random() - 0.5) * 0.7;
+      this.vy = (Math.random() - 0.5) * 0.7;
+      this.size = Math.random() * 2.2 + 0.9;
+      this.alpha = Math.random() * 0.4 + 0.1;
     }
     update() {
       this.x += this.vx;
@@ -691,8 +610,8 @@ function initBgCanvas() {
     // Low-end devices: max 12 particles
     // Mobile (<640px): 22 particles (or 12 if low-end)
     // Desktop: 40 particles (or 12 if low-end)
-    if (isLowEnd) return 12;
-    return width < 640 ? 22 : 40;
+    if (isLowEnd) return 16;
+    return width < 640 ? 28 : 56;
   }
 
   function resize() {
@@ -704,10 +623,34 @@ function initBgCanvas() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const count = getParticleCount();
     particles = Array.from({ length: count }, () => new Particle());
+    const orbCount = width < 640 ? 3 : 5;
+    orbs = Array.from({ length: orbCount }, (_, index) => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      r: (width < 640 ? 70 : 110) + Math.random() * 50,
+      vx: (Math.random() - 0.5) * 0.35,
+      vy: (Math.random() - 0.5) * 0.35,
+      color: orbColors[index % orbColors.length],
+    }));
   }
 
   function animate() {
     ctx.clearRect(0, 0, width, height);
+    orbs.forEach((orb) => {
+      orb.x += orb.vx;
+      orb.y += orb.vy;
+      if (orb.x < -orb.r || orb.x > width + orb.r) orb.vx *= -1;
+      if (orb.y < -orb.r || orb.y > height + orb.r) orb.vy *= -1;
+      const gradient = ctx.createRadialGradient(orb.x, orb.y, 0, orb.x, orb.y, orb.r);
+      gradient.addColorStop(0, orb.color);
+      gradient.addColorStop(1, "transparent");
+      ctx.globalAlpha = 0.12;
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(orb.x, orb.y, orb.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    });
     particles.forEach((particle) => {
       particle.update();
       particle.draw();
@@ -751,6 +694,150 @@ const STACK_TRANSFORMS = [
   { x: 15, y: 15, rotate: 6, scale: .925, opacity: .55 },
   { x: 20, y: 20, rotate: 8, scale: .9, opacity: .4 },
 ];
+
+function initializePhotoStage() {
+  const image = document.getElementById("photoStageImage");
+  const main = document.getElementById("photoStageMain");
+  const thumbs = Array.from(document.querySelectorAll(".photo-thumb"));
+  const lightbox = document.getElementById("photoLightbox");
+  const lightboxImage = document.getElementById("lightboxImage");
+  const lightboxCaption = document.getElementById("lightboxCaption");
+  if (!image || !main || !thumbs.length || !lightbox || !lightboxImage || !lightboxCaption) return;
+
+  const photos = thumbs.map((thumb, index) => {
+    const img = thumb.querySelector("img");
+    return {
+      src: img ? img.getAttribute("src") : "",
+      alt: `vaan.afk, foto ${index + 1}`,
+    };
+  });
+  let index = 0;
+  let startX = 0;
+
+  function show(next) {
+    index = (next + photos.length) % photos.length;
+    image.style.opacity = "0.35";
+    window.setTimeout(() => {
+      image.src = photos[index].src;
+      image.alt = photos[index].alt;
+      image.style.opacity = "1";
+    }, 120);
+    thumbs.forEach((thumb, thumbIndex) => {
+      const active = thumbIndex === index;
+      thumb.classList.toggle("is-active", active);
+      thumb.setAttribute("aria-selected", String(active));
+      if (active) thumb.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    });
+    const hint = document.getElementById("photoStageHint");
+    if (hint) hint.textContent = `Foto ${index + 1} de ${photos.length}. Elige una miniatura, usa las flechas, el teclado o desliza. Toca la foto para ampliarla.`;
+  }
+
+  function open() {
+    lightboxImage.src = photos[index].src;
+    lightboxImage.alt = photos[index].alt;
+    lightboxCaption.textContent = `${photos[index].alt} · Escape para cerrar`;
+    lightbox.showModal();
+  }
+
+  thumbs.forEach((thumb) => thumb.addEventListener("click", () => show(Number(thumb.dataset.index))));
+  document.getElementById("photoPrev").addEventListener("click", () => show(index - 1));
+  document.getElementById("photoNext").addEventListener("click", () => show(index + 1));
+  main.addEventListener("click", open);
+  main.addEventListener("pointerdown", (event) => { startX = event.clientX; });
+  main.addEventListener("pointerup", (event) => {
+    const delta = event.clientX - startX;
+    if (Math.abs(delta) > 40) show(index + (delta < 0 ? 1 : -1));
+  });
+  document.getElementById("closeLightbox").addEventListener("click", () => lightbox.close());
+  lightbox.addEventListener("click", (event) => { if (event.target === lightbox) lightbox.close(); });
+  lightbox.addEventListener("close", () => { lightboxImage.removeAttribute("src"); });
+  document.addEventListener("keydown", (event) => {
+    if (lightbox.open) return;
+    const gallery = document.getElementById("photoStage");
+    if (!gallery || !gallery.contains(document.activeElement) && document.activeElement !== document.body) {
+      if (!gallery || !gallery.matches(":hover")) return;
+    }
+    if (event.key === "ArrowLeft") show(index - 1);
+    if (event.key === "ArrowRight") show(index + 1);
+  });
+}
+
+function stateLabel(network) {
+  if (!network) return "Desconocido";
+  if (network.platform === "discord") {
+    if (typeof network.viewers === "number") return `${network.viewers} en línea`;
+    return "Desconocido";
+  }
+  if (network.state === "live") return "En directo";
+  if (network.state === "offline") return "Fuera de directo";
+  return "Desconocido";
+}
+
+function followerLabel(network) {
+  if (!network || typeof network.followers !== "number") return "Seguidores no disponibles";
+  if (network.platform === "discord") return `${network.followers} miembros`;
+  return `${network.followers} seguidores`;
+}
+
+async function loadNetworkStatus() {
+  try {
+    const response = await fetch("/api/status", { headers: { Accept: "application/json" } });
+    const payload = await response.json();
+    const networks = payload && payload.networks ? payload.networks : {};
+    Object.keys(networks).forEach((key) => {
+      const network = networks[key];
+      const chip = document.querySelector(`.live-chip[data-network="${key}"]`);
+      if (chip) {
+        chip.classList.toggle("is-live", network.state === "live");
+        chip.classList.toggle("is-offline", network.state === "offline");
+        chip.classList.toggle("is-unknown", network.state === "unknown");
+        chip.classList.toggle("is-active", network.state === "active");
+        const text = chip.querySelector(".live-chip-text");
+        const labels = { tiktok: "TikTok", twitch: "Twitch", kick: "Kick", instagram: "Instagram", discord: "Discord" };
+        const label = labels[key] || key;
+        if (text) text.textContent = `${label} · ${stateLabel(network)}`;
+        chip.title = network.message || "";
+        if (network.watchUrl) chip.href = network.watchUrl;
+      }
+      const card = document.querySelector(`.social-card[data-platform="${key}"]`);
+      if (card) {
+        card.classList.toggle("is-live", network.state === "live");
+        card.classList.toggle("is-offline", network.state === "offline");
+        card.classList.toggle("is-unknown", network.state === "unknown");
+        card.classList.toggle("is-active", network.state === "active");
+      }
+      const meta = document.querySelector(`[data-network-meta="${key}"]`);
+      const extra = document.querySelector(`[data-network-extra="${key}"]`);
+      const followStatus = document.querySelector(`[data-follow-status="${key}"]`);
+      if (meta) meta.textContent = `${stateLabel(network)} · ${followerLabel(network)}`;
+      if (followStatus) followStatus.textContent = `${stateLabel(network)} · ${followerLabel(network)}`;
+      if (extra) extra.textContent = network.message || "Este dato no se puede leer todavía.";
+    });
+    const discordMeta = document.getElementById("discordBannerMeta");
+    const meetCommunity = document.getElementById("meetCommunityMeta");
+    if (networks.discord) {
+      const members = typeof networks.discord.followers === "number" ? `${networks.discord.followers} miembros` : "miembros no disponibles";
+      const online = typeof networks.discord.viewers === "number" ? `${networks.discord.viewers} en línea` : "presencia no disponible";
+      const text = `Servidor de Discord · ${members} · ${online}. Avisos del directo, partidas y charla más cerca.`;
+      if (discordMeta) discordMeta.textContent = text;
+      if (meetCommunity) meetCommunity.textContent = `${members} · ${online}`;
+    }
+    const discordFeed = document.querySelector('[data-network-feed="discord"]');
+    if (discordFeed && networks.discord) {
+      discordFeed.textContent = networks.discord.message || "Servidor de Discord de la Comunidad del Machape.";
+    }
+    const instagramFeed = document.querySelector('[data-network-feed="instagram"]');
+    if (instagramFeed && networks.instagram) {
+      instagramFeed.textContent = typeof networks.instagram.followers === "number"
+        ? `${networks.instagram.followers} seguidores en Instagram.`
+        : "Instagram sigue siendo el lugar del día a día. Los seguidores se muestran solo si Meta los devuelve.";
+    }
+  } catch (error) {
+    document.querySelectorAll(".live-chip-text").forEach((node) => {
+      node.textContent = node.textContent.replace("…", "Desconocido");
+    });
+  }
+}
 
 function initializeCardStack() {
   const stack = document.getElementById("vaanCarousel");
@@ -863,16 +950,54 @@ function initializeCardStack() {
   render();
 }
 
-function initializeAboutToggle() {
-  const button = document.getElementById("aboutToggle");
-  const panel = document.getElementById("about");
-  const content = document.getElementById("aboutContent");
-  if (!button || !panel || !content) return;
-  button.addEventListener("click", () => {
-    const expanded = button.getAttribute("aria-expanded") !== "true";
-    button.setAttribute("aria-expanded", String(expanded));
-    panel.classList.toggle("is-open", expanded);
-    content.hidden = !expanded;
+function initializeReveal() {
+  const nodes = document.querySelectorAll(".reveal");
+  if (!nodes.length) return;
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    nodes.forEach((node) => node.classList.add("is-visible"));
+    return;
+  }
+  if (!("IntersectionObserver" in window)) {
+    nodes.forEach((node) => node.classList.add("is-visible"));
+    return;
+  }
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add("is-visible");
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.16, rootMargin: "0px 0px -8% 0px" });
+  nodes.forEach((node) => observer.observe(node));
+}
+
+function initializeScrollProgress() {
+  const bar = document.getElementById("scrollProgress");
+  if (!bar) return;
+  const update = () => {
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    const ratio = max > 0 ? window.scrollY / max : 0;
+    bar.style.width = `${Math.min(100, Math.max(0, ratio * 100))}%`;
+  };
+  update();
+  window.addEventListener("scroll", update, { passive: true });
+}
+
+function initializeTilt() {
+  if (!(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches)) return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  document.querySelectorAll(".social-card, .follow-card, .follow-hero, .meet-card").forEach((card) => {
+    card.classList.add("tilt-card");
+    card.addEventListener("pointermove", (event) => {
+      const rect = card.getBoundingClientRect();
+      const x = (event.clientX - rect.left) / rect.width - 0.5;
+      const y = (event.clientY - rect.top) / rect.height - 0.5;
+      card.style.transform = `translateY(-3px) rotateX(${(-y * 6).toFixed(2)}deg) rotateY(${(x * 8).toFixed(2)}deg)`;
+    });
+    card.addEventListener("pointerleave", () => {
+      card.style.transform = "";
+    });
   });
 }
 
@@ -889,13 +1014,20 @@ function initializeNavigation() {
     });
   }
 
-  if ("IntersectionObserver" in window) {
-    const observer = new IntersectionObserver((entries) => {
-      const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-      if (visible[0]) activate(visible[0].target.id);
-    }, { rootMargin: "-25% 0px -55% 0px", threshold: [0, .2, .5, .8] });
-    sections.forEach((section) => observer.observe(section));
+  function syncFromScroll() {
+    const header = document.querySelector(".topbar");
+    const headerBottom = header ? header.getBoundingClientRect().bottom : 120;
+    const marker = window.scrollY + headerBottom + 24;
+    let current = sections[0];
+    sections.forEach((section) => {
+      if (section.offsetTop <= marker) current = section;
+    });
+    const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 8;
+    if (atBottom) current = sections[sections.length - 1];
+    if (current) activate(current.id);
   }
+  syncFromScroll();
+  window.addEventListener("scroll", syncFromScroll, { passive: true });
   links.forEach((link) => link.addEventListener("click", () => activate(link.dataset.section)));
 
   document.addEventListener("keydown", (event) => {
@@ -903,10 +1035,12 @@ function initializeNavigation() {
     const target = event.target;
     if (target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
     const key = event.key.toLowerCase();
-    const index = { "1": 0, "2": 1, "3": 2 }[key];
+    const index = { "1": 0, "2": 1, "3": 2, "4": 3, "5": 4 }[key];
     if (index !== undefined && links[index]) {
       event.preventDefault();
       links[index].click();
+      const section = document.getElementById(links[index].dataset.section);
+      if (section) section.scrollIntoView({ behavior: "smooth", block: "start" });
     } else if (key === "t") {
       event.preventDefault();
       document.getElementById("themeTrigger").click();
@@ -991,7 +1125,7 @@ function initializeThemeSelector() {
   }
 
   function onClickOutside(event) {
-    if (!popover.contains(event.target) && event.target !== trigger) {
+    if (!popover.contains(event.target) && !trigger.contains(event.target)) {
       close();
     }
   }
@@ -1053,19 +1187,21 @@ function initialize() {
   document.getElementById("shareButton").addEventListener("click", shareProfile);
   document.getElementById("calendarButton").addEventListener("click", downloadCalendarEvent);
   document.getElementById("reminderButton").addEventListener("click", toggleReminder);
-  document.getElementById("copyDiscord").addEventListener("click", async () => {
-    const copied = await copyText(LINKS.discord);
-    const button = document.getElementById("copyDiscord");
-    button.classList.toggle("is-copied", copied);
-    showToast(copied ? "Invitación de Discord copiada." : "No se pudo copiar la invitación.");
-    setTimeout(() => button.classList.remove("is-copied"), 1800);
-  });
+  const copyDiscord = document.getElementById("copyDiscord");
+  if (copyDiscord) {
+    copyDiscord.addEventListener("click", async () => {
+      const copied = await copyText(LINKS.discord);
+      copyDiscord.classList.toggle("is-copied", copied);
+      showToast(copied ? "Invitación de Discord copiada." : "No se pudo copiar la invitación.");
+      setTimeout(() => copyDiscord.classList.remove("is-copied"), 1800);
+    });
+  }
 
   document.getElementById("resetPreferences").addEventListener("click", () => {
     resetAllPreferences();
   });
 
-  ["tiktok", "twitch", "instagram", "discord"].forEach((platform) => {
+  ["tiktok", "twitch", "instagram", "kick", "discord"].forEach((platform) => {
     const btn = document.getElementById(`fav-${platform}`);
     if (btn) {
       const pressed = favorites.has(platform);
@@ -1078,22 +1214,22 @@ function initialize() {
     }
   });
 
-  window.addEventListener("online", updateConnectionStatus);
-  window.addEventListener("offline", updateConnectionStatus);
-
-  initializeAboutToggle();
   initializeCardStack();
+  initializePhotoStage();
   initializeNavigation();
+  initializeReveal();
+  initializeScrollProgress();
+  initializeTilt();
+  initializeFeedTabs();
   updateCountdown();
   setInterval(updateCountdown, 1000);
   registerServiceWorker();
 
   loadFavorites();
   loadClipsSeen();
-  loadVisitCount();
-  renderVisitCount();
-  updateConnectionStatus();
-  loadTwitchClips();
+  loadAllFeeds();
+  loadNetworkStatus();
+  setInterval(loadNetworkStatus, 60000);
 }
 
 document.addEventListener("DOMContentLoaded", initialize, { once: true });

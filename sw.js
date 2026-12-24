@@ -1,5 +1,5 @@
-const CACHE_NAME = "vaan-afk-shell-v11";
-const RUNTIME_CACHE = "vaan-afk-runtime-v5";
+const CACHE_NAME = "vaan-afk-shell-v16";
+const RUNTIME_CACHE = "vaan-afk-runtime-v10";
 const SHELL_FILES = [
   "./",
   "./index.html",
@@ -10,6 +10,13 @@ const SHELL_FILES = [
   "./assets/icon.svg",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
+  "./assets/brands/tiktok.svg",
+  "./assets/brands/twitch.svg",
+  "./assets/brands/instagram.svg",
+  "./assets/brands/discord.svg",
+  "./assets/brands/kick.svg",
+  "./assets/brands/tiktok-dark.svg",
+  "./assets/brands/kick-dark.svg",
   "./assets/vaan/vaan%20(1).jpg",
   "./assets/vaan/vaan%20(2).jpg",
   "./assets/vaan/vaan%20(3).jpg",
@@ -66,6 +73,7 @@ self.addEventListener("fetch", (event) => {
 
   // Solo peticiones GET del mismo origen o fuentes externas
   if (request.method !== "GET") return;
+  if (url.pathname.startsWith("/api/")) return;
   if (url.origin !== self.location.origin && !isRuntime(url)) return;
 
   // Navegaciones: network-first con fallback a cache (shell)
